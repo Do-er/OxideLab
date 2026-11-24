@@ -19,8 +19,8 @@ use oxideterm_theme::ThemeTokens;
 use oxideterm_workspace::PaneId;
 use zeroize::Zeroizing;
 
-pub(super) const TERMINAL_COMPOSER_DEFAULT_HEIGHT: f32 = 240.0;
-pub(super) const TERMINAL_COMPOSER_MIN_HEIGHT: f32 = 180.0;
+pub(super) const TERMINAL_COMPOSER_DEFAULT_HEIGHT: f32 = 183.0;
+pub(super) const TERMINAL_COMPOSER_MIN_HEIGHT: f32 = 93.0;
 pub(super) const TERMINAL_COMPOSER_MAX_VIEWPORT_RATIO: f32 = 0.65;
 const TERMINAL_COMPOSER_MIN_TERMINAL_HEIGHT: f32 = 180.0;
 const TERMINAL_COMPOSER_WINDOW_CHROME_RESERVE: f32 = 96.0;

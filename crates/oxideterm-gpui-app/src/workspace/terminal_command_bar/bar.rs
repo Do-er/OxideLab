@@ -67,9 +67,13 @@ impl WorkspaceApp {
             self.i18n.t("terminal.broadcast.select_targets")
         };
         let quick_commands_open = self.terminal.read(cx).quick_commands.is_open();
-        let (composer_expanded, composer_running_count) = {
+        let (composer_expanded, composer_running_count, composer_snapshot) = {
             let composer = self.terminal_command_composer.read(cx);
-            (composer.is_expanded(), composer.running_count())
+            (
+                composer.is_expanded(),
+                composer.running_count(),
+                composer.active_document_snapshot(),
+            )
         };
         let recording_status = self.active_terminal_recording_status(cx);
         let recording_active = recording_status.state != TerminalRecordingState::Idle;
@@ -124,7 +128,8 @@ impl WorkspaceApp {
                             .child(
                                 div()
                                     .relative()
-                                    .child(self.terminal_command_action_button(
+                                    .child(
+                                        self.terminal_command_entry_button(
                                         LucideIcon::ListChecks,
                                         if composer_expanded {
                                             rgb(theme.accent)
@@ -133,12 +138,7 @@ impl WorkspaceApp {
                                         } else {
                                             rgb(theme.text_muted)
                                         },
-                                        false,
-                                        Some(if composer_expanded {
-                                            rgba((theme.accent << 8) | 0x26)
-                                        } else {
-                                            rgba(0x00000000)
-                                        }),
+                                        composer_expanded,
                                         "terminal-command-composer-toggle",
                                         if composer_running_count > 0 {
                                             format!(
@@ -189,7 +189,8 @@ impl WorkspaceApp {
                                             cx.stop_propagation();
                                         },
                                         cx,
-                                    ))
+                                    ),
+                                    )
                                     .when(composer_running_count > 0, |container| {
                                         container.child(
                                             div()
@@ -211,19 +212,14 @@ impl WorkspaceApp {
                                         )
                                     }),
                             )
-                            .child(self.terminal_command_action_button(
+                            .child(self.terminal_command_entry_button(
                                 LucideIcon::Send,
                                 if quick_commands_open {
                                     rgb(theme.accent)
                                 } else {
                                     rgb(theme.text_muted)
                                 },
-                                false,
-                                Some(if quick_commands_open {
-                                    rgba((theme.accent << 8) | 0x26)
-                                } else {
-                                    rgba(0x00000000)
-                                }),
+                                quick_commands_open,
                                 "terminal-command-quick-commands",
                                 self.i18n.t("terminal.quick_commands.title"),
                                 |this, _event, window, cx| {
@@ -234,83 +230,35 @@ impl WorkspaceApp {
                             ))
                             .child(select_anchor_probe(
                                 SelectAnchorId::TerminalBroadcastMenu,
-                                div()
-                                    .id("terminal-command-broadcast")
-                                    .h(px(22.0))
-                                    .px(px(6.0))
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(4.0))
-                                    .rounded(px(self.tokens.radii.md))
-                                    .border_1()
-                                    .border_color(if broadcast_enabled {
-                                        rgba((theme.accent << 8) | 0x4d)
-                                    } else {
-                                        rgba((theme.border << 8) | 0x80)
-                                    })
-                                    .bg(if broadcast_enabled {
-                                        rgba((theme.accent << 8) | 0x1a)
-                                    } else {
-                                        rgba(0x00000000)
-                                    })
-                                    .hover(|style| {
-                                        style.bg(if broadcast_enabled {
-                                            rgba((theme.accent << 8) | 0x2e)
-                                        } else {
-                                            rgba((theme.bg_hover << 8) | 0x80)
-                                        })
-                                    })
-                                    .cursor_pointer()
-                                    .text_size(px(11.0))
-                                    .text_color(if broadcast_enabled {
+                                self.terminal_command_entry_button(
+                                    LucideIcon::Radio,
+                                    if broadcast_enabled {
                                         rgb(theme.accent)
                                     } else {
                                         rgb(theme.text_muted)
-                                    })
-                                    .child(Self::render_lucide_icon(
-                                        LucideIcon::Radio,
-                                        12.0,
-                                        if broadcast_enabled {
+                                    },
+                                    broadcast_enabled,
+                                    "terminal-command-broadcast",
+                                    broadcast_tooltip_title.clone(),
+                                    |this, _event, _window, cx| {
+                                        this.terminal_highlight_popover_open = false;
+                                        this.toggle_terminal_broadcast_menu(cx);
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    },
+                                    cx,
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .font_weight(gpui::FontWeight::MEDIUM)
+                                        .text_color(if broadcast_enabled {
                                             rgb(theme.accent)
                                         } else {
                                             rgb(theme.text_muted)
-                                        },
-                                    ))
-                                    .child(
-                                        div()
-                                            .font_weight(gpui::FontWeight::MEDIUM)
-                                            .child(broadcast_label),
-                                    )
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(
-                                            |this, _event: &MouseDownEvent, _window, cx| {
-                                                this.terminal_highlight_popover_open = false;
-                                                this.toggle_terminal_broadcast_menu(cx);
-                                                cx.stop_propagation();
-                                                cx.notify();
-                                            },
-                                        ),
-                                    )
-                                    .on_mouse_move(cx.listener(
-                                        move |this, event: &MouseMoveEvent, _window, cx| {
-                                            this.queue_workspace_tooltip(
-                                                "terminal-command-broadcast",
-                                                broadcast_tooltip_title.clone(),
-                                                f32::from(event.position.x) + 12.0,
-                                                f32::from(event.position.y) + 16.0,
-                                                cx,
-                                            );
-                                        },
-                                    ))
-                                    .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
-                                        if !*hovered {
-                                            this.clear_workspace_tooltip(
-                                                "terminal-command-broadcast",
-                                                cx,
-                                            );
-                                        }
-                                    })),
+                                        })
+                                        .child(broadcast_label),
+                                ),
                                 {
                                     let workspace = workspace.clone();
                                     move |anchor, _window, cx| {
@@ -329,8 +277,12 @@ impl WorkspaceApp {
                             .flex()
                             .items_center()
                             .justify_start()
+                            .gap(px(8.0))
                             .when(composer_expanded || quick_commands_open, |mid| {
                                 mid.child(self.render_terminal_composer_bar_targets(cx))
+                            })
+                            .when_some(composer_snapshot, |mid, snapshot| {
+                                mid.child(self.render_terminal_composer_bar_status(&snapshot))
                             }),
                     )
                     .child(

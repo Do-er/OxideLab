@@ -168,6 +168,48 @@ impl WorkspaceApp {
             }))
     }
 
+    pub(super) fn terminal_command_entry_button(
+        &self,
+        icon: LucideIcon,
+        icon_color: Rgba,
+        active: bool,
+        tooltip_id: &'static str,
+        tooltip_title: String,
+        listener: impl Fn(&mut Self, &MouseDownEvent, &mut Window, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let theme = self.tokens.ui;
+        self.terminal_command_icon_button(
+            icon,
+            icon_color,
+            IconButtonOptions {
+                background: Some(if active {
+                    rgba((theme.accent << 8) | 0x26)
+                } else {
+                    rgba((theme.bg << 8) | 0x60)
+                }),
+                border: Some(if active {
+                    rgba((theme.accent << 8) | 0x4d)
+                } else {
+                    rgba((theme.border << 8) | 0x80)
+                }),
+                hover_background: Some(if active {
+                    rgba((theme.accent << 8) | 0x2e)
+                } else {
+                    rgb(theme.bg_hover)
+                }),
+                ..IconButtonOptions::opaque_toolbar(24.0, ButtonRadius::Md)
+            },
+            tooltip_id,
+            tooltip_title,
+            listener,
+            cx,
+        )
+        .w(px(48.0))
+        .h(px(24.0))
+        .flex_none()
+    }
+
     pub(super) fn terminal_command_action_button(
         &self,
         icon: LucideIcon,

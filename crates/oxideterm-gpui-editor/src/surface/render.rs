@@ -1001,11 +1001,15 @@ impl TextEditorView {
             )
             .text_color(rgb(text_hex))
             .child(fold_icon)
-            .child(if display_row.is_first {
-                (line + 1).to_string()
-            } else {
-                String::new()
-            })
+            .child(
+                div()
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .child(if display_row.is_first {
+                        (line + 1).to_string()
+                    } else {
+                        String::new()
+                    }),
+            )
     }
 
     fn open_context_menu(&mut self, position: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {

@@ -70,8 +70,8 @@ impl WorkspaceApp {
             .terminal_command_composer
             .read(cx)
             .panel_height_for_viewport(viewport_height);
-        let documents = self.terminal_command_composer.read(cx).document_snapshots();
         let composer_is_resizing = self.terminal_command_composer.read(cx).is_resizing();
+        let documents_len = self.terminal_command_composer.read(cx).document_snapshots().len();
         let has_background = self.window_background_preferences().is_some();
 
         let panel = div()
@@ -138,7 +138,7 @@ impl WorkspaceApp {
                 // Keep pointer capture inside the composer surface while its divider moves.
                 panel.cursor(CursorStyle::ResizeRow)
             })
-            .child(self.render_terminal_command_composer_controls(&active, documents.len(), cx))
+            .child(self.render_terminal_command_composer_controls(&active, documents_len, cx))
             .child(
                 div()
                     .flex_1()
@@ -146,7 +146,6 @@ impl WorkspaceApp {
                     .overflow_hidden()
                     .child(active.editor.clone()),
             )
-            .child(self.render_terminal_command_composer_tabs(&documents, active.id, window, cx))
             .into_any_element();
         if has_background {
             oxideterm_gpui_ui::surface::tab_surface(&self.tokens, panel)
@@ -232,18 +231,19 @@ impl WorkspaceApp {
         &self,
         documents: &[TerminalCommandComposerDocumentSnapshot],
         active_id: TerminalCommandComposerId,
-        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut tab_row = div().h_full().flex_none().flex().flex_row().items_stretch();
+        let mut tab_row = div()
+            .h_full()
+            .min_w_full()
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_stretch()
+            .justify_center();
         for document in documents {
             let document_id = document.id;
             let active = document_id == active_id;
-            let label = format!(
-                "{} {}",
-                self.i18n.t("terminal.composer.task"),
-                document_id.0
-            );
             let status_icon = match document.status {
                 TerminalCommandComposerStatus::Running => LucideIcon::LoaderCircle,
                 TerminalCommandComposerStatus::Completed => LucideIcon::Check,
@@ -256,16 +256,22 @@ impl WorkspaceApp {
             } else {
                 rgb(self.tokens.ui.text_muted)
             };
+            let tooltip_id = format!("terminal-command-composer-task-{}", document_id.0);
+            let tooltip_label = format!(
+                "{} {}",
+                self.i18n.t("terminal.composer.task"),
+                document_id.0
+            );
             tab_row = tab_row.child(
                 div()
+                    .id(("terminal-command-composer-task", document_id.0 as usize))
                     .flex_none()
                     .h_full()
-                    .max_w(px(160.0))
-                    .px(px(8.0))
+                    .px(px(6.0))
                     .flex()
                     .items_center()
-                    .gap(px(6.0))
-                    .border_t_2()
+                    .gap(px(4.0))
+                    .border_b_2()
                     .border_color(if active {
                         rgb(self.tokens.ui.accent)
                     } else {
@@ -281,7 +287,24 @@ impl WorkspaceApp {
                     .text_color(foreground)
                     .hover(|tab| tab.bg(rgb(self.tokens.ui.bg_hover)))
                     .child(Self::render_lucide_icon(status_icon, 12.0, foreground))
-                    .child(div().truncate().child(label))
+                    .child(document_id.0.to_string())
+                    .on_mouse_move({
+                        let tooltip_id = tooltip_id.clone();
+                        cx.listener(move |this, event: &MouseMoveEvent, _window, cx| {
+                            this.queue_workspace_tooltip(
+                                tooltip_id.clone(),
+                                tooltip_label.clone(),
+                                f32::from(event.position.x) + 12.0,
+                                f32::from(event.position.y) + 16.0,
+                                cx,
+                            );
+                        })
+                    })
+                    .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
+                        if !*hovered {
+                            this.clear_workspace_tooltip(&tooltip_id, cx);
+                        }
+                    }))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _event, window, cx| {
@@ -294,24 +317,13 @@ impl WorkspaceApp {
                     ),
             );
         }
-        let tab_list = div()
-            .h_full()
+
+        div()
+            .h(px(24.0))
             .flex_1()
             .min_w(px(0.0))
             .overflow_x_scrollbar()
-            .child(tab_row);
-
-        div()
-            .h(px(26.0))
-            .w_full()
-            .flex_none()
-            .px(px(TERMINAL_COMPOSER_PANEL_PADDING))
-            .border_t_1()
-            .border_color(self.workspace_chrome_divider())
-            .when(self.window_background_preferences().is_none(), |strip| {
-                strip.bg(rgb(self.tokens.ui.bg))
-            })
-            .child(tab_list)
+            .child(tab_row)
             .into_any_element()
     }
 
@@ -322,21 +334,12 @@ impl WorkspaceApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let document_id = snapshot.id;
-        let status_label = self.terminal_command_composer_status_label(snapshot);
-        let failure_label = self.terminal_command_composer_failure_label(snapshot);
         let progress_percent = if snapshot.total_units == 0 {
             0.0
         } else {
             (snapshot.completed_units as f32 / snapshot.total_units as f32) * 100.0
         };
         let running = snapshot.status == TerminalCommandComposerStatus::Running;
-        let status_color = match snapshot.status {
-            TerminalCommandComposerStatus::Completed => rgb(self.tokens.ui.success),
-            TerminalCommandComposerStatus::Failed => rgb(self.tokens.ui.error),
-            TerminalCommandComposerStatus::Running => rgb(self.tokens.ui.accent),
-            TerminalCommandComposerStatus::Stopped => rgb(self.tokens.ui.warning),
-            TerminalCommandComposerStatus::Idle => rgb(self.tokens.ui.text_muted),
-        };
 
         let left_controls = div()
             .flex_none()
@@ -375,61 +378,14 @@ impl WorkspaceApp {
                     cx.stop_propagation();
                 },
                 cx,
-            ))
-            .when(snapshot.status != TerminalCommandComposerStatus::Idle, |left| {
-                // Run feedback is read-only, so it lives in one sunken text
-                // field instead of separate chips that look interactive.
-                let mut status_group = semantic_surface(
-                    &self.tokens,
-                    SurfaceOptions::new(SurfaceKind::InsetGroup)
-                        .padding(SurfacePadding::None)
-                        .has_background_image(self.window_background_preferences().is_some()),
-                )
-                .flex_none()
-                .h(px(20.0))
-                .px(px(7.0))
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(10.0))
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .text_color(status_color)
-                        .child(status_label),
-                );
-                if snapshot.status != TerminalCommandComposerStatus::Failed {
-                    status_group = status_group
-                        .child(self.render_terminal_composer_text_counter(
-                            self.i18n.t("terminal.composer.sent"),
-                            snapshot.accepted_writes,
-                            MonospaceDatumTone::Primary,
-                        ))
-                        .child(self.render_terminal_composer_text_counter(
-                            self.i18n.t("terminal.composer.skipped"),
-                            snapshot.skipped_writes,
-                            if snapshot.skipped_writes > 0 {
-                                MonospaceDatumTone::Warning
-                            } else {
-                                MonospaceDatumTone::Muted
-                            },
-                        ));
-                }
-                status_group = status_group.when_some(failure_label, |group, detail| {
-                    group.child(
-                        div()
-                            .min_w(px(0.0))
-                            .max_w(px(240.0))
-                            .truncate()
-                            .text_size(px(10.0))
-                            .text_color(rgb(self.tokens.ui.text_muted))
-                            .child(detail),
-                    )
-                });
-                left.child(self.render_terminal_composer_control_divider())
-                    .child(status_group)
-            });
+            ));
+
+        let (task_documents, active_task_id) = {
+            let composer = self.terminal_command_composer.read(cx);
+            (composer.document_snapshots(), composer.active_document_id())
+        };
+        let task_tabs =
+            self.render_terminal_command_composer_tabs(&task_documents, active_task_id, cx);
 
         let right_controls = div()
             .flex_none()
@@ -474,9 +430,78 @@ impl WorkspaceApp {
                     .justify_between()
                     .gap(px(6.0))
                     .child(left_controls)
+                    .child(task_tabs)
                     .child(right_controls),
             )
             .into_any_element()
+    }
+
+    pub(super) fn render_terminal_composer_bar_status(
+        &self,
+        snapshot: &TerminalCommandComposerDocumentSnapshot,
+    ) -> AnyElement {
+        if snapshot.status == TerminalCommandComposerStatus::Idle {
+            return div().into_any_element();
+        }
+        let status_color = match snapshot.status {
+            TerminalCommandComposerStatus::Completed => rgb(self.tokens.ui.success),
+            TerminalCommandComposerStatus::Failed => rgb(self.tokens.ui.error),
+            TerminalCommandComposerStatus::Running => rgb(self.tokens.ui.accent),
+            TerminalCommandComposerStatus::Stopped => rgb(self.tokens.ui.warning),
+            TerminalCommandComposerStatus::Idle => rgb(self.tokens.ui.text_muted),
+        };
+        let mut status_group = semantic_surface(
+            &self.tokens,
+            SurfaceOptions::new(SurfaceKind::InsetGroup)
+                .padding(SurfacePadding::None)
+                .has_background_image(self.window_background_preferences().is_some()),
+        )
+        .min_w(px(0.0))
+        .h(px(20.0))
+        .px(px(7.0))
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .child(
+            div()
+                .flex_none()
+                .text_size(px(10.0))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(status_color)
+                .child(self.terminal_command_composer_status_label(snapshot)),
+        );
+        if snapshot.status != TerminalCommandComposerStatus::Failed {
+            status_group = status_group
+                .child(self.render_terminal_composer_text_counter(
+                    self.i18n.t("terminal.composer.sent"),
+                    snapshot.accepted_writes,
+                    MonospaceDatumTone::Primary,
+                ))
+                .child(self.render_terminal_composer_text_counter(
+                    self.i18n.t("terminal.composer.skipped"),
+                    snapshot.skipped_writes,
+                    if snapshot.skipped_writes > 0 {
+                        MonospaceDatumTone::Warning
+                    } else {
+                        MonospaceDatumTone::Muted
+                    },
+                ));
+        }
+        status_group = status_group.when_some(
+            self.terminal_command_composer_failure_label(snapshot),
+            |group, detail| {
+                group.child(
+                    div()
+                        .min_w(px(0.0))
+                        .max_w(px(240.0))
+                        .truncate()
+                        .text_size(px(10.0))
+                        .text_color(rgb(self.tokens.ui.text_muted))
+                        .child(detail),
+                )
+            },
+        );
+        status_group.into_any_element()
     }
 
     pub(super) fn open_terminal_target_popover(&mut self, cx: &mut Context<Self>) {
