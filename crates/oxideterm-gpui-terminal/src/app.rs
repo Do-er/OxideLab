@@ -5423,6 +5423,11 @@ fn record_timestampable_snapshot_rows(
     snapshot: &TerminalSnapshot,
     label: &str,
 ) {
+    // Each physical row keeps its own timestamp keyed by source_id. The render
+    // layer leaves soft-wrapped continuations blank, so only chain heads show a
+    // label. Keeping keys per-row means folding/expanding (a pure view
+    // transform) never changes any row's content signature and therefore never
+    // restamps an unchanged line.
     for row in &snapshot.lines {
         let key = terminal_row_timestamp_identity(row);
         if key == 0 {
@@ -5438,7 +5443,10 @@ fn record_timestampable_snapshot_rows(
             continue;
         }
 
-        if terminal_row_has_timestamp_content(row) {
+        // Every non-padding row (source_id != 0, checked via key != 0 above)
+        // gets a timestamp, including real blank logical lines. Viewport padding
+        // rows (source_id == 0) were skipped and never reach this point.
+        {
             let timestamp_signature = terminal_row_timestamp_signature(row);
             if let Some(timestamp) = store.entries.get_mut(&key) {
                 if timestamp.signature != timestamp_signature {
@@ -5456,10 +5464,6 @@ fn record_timestampable_snapshot_rows(
                     },
                 );
             }
-        } else {
-            // Blank viewport rows are recycled later. Removing their metadata
-            // prevents new output from inheriting a stale line-modification time.
-            store.entries.remove(&key);
         }
     }
 }
@@ -5499,10 +5503,6 @@ fn terminal_row_timestamp_signature(row: &TerminalRow) -> u64 {
         cell.hyperlink().hash(&mut hasher);
     }
     hasher.finish()
-}
-
-fn terminal_row_has_timestamp_content(row: &TerminalRow) -> bool {
-    row.cells.iter().any(terminal_cell_has_content)
 }
 
 /// Explicit styling and links distinguish meaningful blanks from grid padding.
@@ -7393,6 +7393,7 @@ mod tests {
             line_id: absolute_line.max(0) as u64,
             source_id: absolute_line.max(0) as usize,
             absolute_line,
+            logical_index: 0,
             cells: Arc::new(cells),
             wrapped: false,
             trailing_wide_char_spacer: false,
@@ -7471,8 +7472,12 @@ mod tests {
         let blank_snapshot = timestamp_test_snapshot(timestamp_test_row(42, "   "));
         record_timestampable_snapshot_rows(&mut store, &blank_snapshot, "10:00:00");
 
-        // This fixture uses emulator source identity 42.
-        assert!(!store.entries.contains_key(&42));
+        // A real blank logical line (source_id != 0) keeps a timestamp; only
+        // recycled viewport padding (source_id == 0) is left unstamped.
+        assert_eq!(
+            store.get(42).map(|timestamp| timestamp.label.as_str()),
+            Some("10:00:00")
+        );
 
         let content_snapshot = timestamp_test_snapshot(timestamp_test_row(42, "ls"));
         record_timestampable_snapshot_rows(&mut store, &content_snapshot, "10:00:01");
@@ -7521,10 +7526,15 @@ mod tests {
         assert_eq!(terminal_timestamp_label_cells(99), 13);
         assert_eq!(terminal_timestamp_label_cells(999_999), 17);
 
+        // Clearing a real row to empty still leaves its timestamp in place: the
+        // line exists, it is merely blank now.
         let cleared_snapshot = timestamp_test_snapshot(timestamp_test_row(42, ""));
         record_timestampable_snapshot_rows(&mut store, &cleared_snapshot, "10:00:05");
 
-        assert!(!store.entries.contains_key(&42));
+        assert_eq!(
+            store.get(42).map(|timestamp| timestamp.label.as_str()),
+            Some("10:00:05")
+        );
     }
 
     #[test]

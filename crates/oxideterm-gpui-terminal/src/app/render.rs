@@ -477,7 +477,7 @@ impl Render for TerminalPane {
         .selection_highlight_query(selection_highlight_query)
         .command_marks(
             if command_actions_visible {
-                if self.folding_active() {
+                if self.folding_active() || self.display_view.active() {
                     self.command_marks
                         .iter()
                         .cloned()

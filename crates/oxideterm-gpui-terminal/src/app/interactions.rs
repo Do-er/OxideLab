@@ -613,7 +613,7 @@ impl TerminalPane {
             let physical_offset_before = terminal.display_offset();
             let delta = terminal_scroll_delta(scroll_delta.rows);
             let snapshot = if self.logical_view_active() {
-                terminal.scroll_logical_lines(delta);
+                terminal.scroll_lines(delta);
                 self.snapshot_for_current_view(&mut terminal)
             } else if let Some(offset) = folded_offset {
                 terminal.scroll_to_display_offset(offset);
@@ -1593,12 +1593,14 @@ impl TerminalPane {
         let snapshot = {
             let mut terminal = self.terminal.lock();
             if self.logical_view_active() {
-                let page = self.snapshot.rows.saturating_sub(1).max(1) as i32;
+                // Scroll always advances physical rows; the logical-line view is
+                // only a presentation transform. Using physical units keeps the
+                // scrollbar, wheel, and page steps consistent with display_offset.
                 match action {
-                    TerminalScrollAction::PageUp => terminal.scroll_logical_lines(page),
-                    TerminalScrollAction::PageDown => terminal.scroll_logical_lines(-page),
-                    TerminalScrollAction::LineUp => terminal.scroll_logical_lines(1),
-                    TerminalScrollAction::LineDown => terminal.scroll_logical_lines(-1),
+                    TerminalScrollAction::PageUp => terminal.page_up(),
+                    TerminalScrollAction::PageDown => terminal.page_down(),
+                    TerminalScrollAction::LineUp => terminal.scroll_lines(1),
+                    TerminalScrollAction::LineDown => terminal.scroll_lines(-1),
                     TerminalScrollAction::Top => terminal.scroll_to_top(),
                     TerminalScrollAction::Bottom => terminal.scroll_to_bottom(),
                 }
@@ -5151,6 +5153,7 @@ mod tests {
             line_id: 0,
             source_id: 0,
             absolute_line: 0,
+            logical_index: 0,
             cells: Arc::new(cells),
             wrapped: false,
             trailing_wide_char_spacer: false,

@@ -248,6 +248,7 @@ mod tests {
             line_id: absolute_line.max(0) as u64 + 1,
             source_id: absolute_line.max(0) as usize + 1,
             absolute_line,
+            logical_index: 0,
             cells: Arc::new(
                 text.chars()
                     .map(|ch| TerminalCell {

@@ -210,6 +210,10 @@ pub struct TerminalRow {
     /// Opaque identity of the backing emulator row used for adjacent-snapshot reuse.
     pub source_id: usize,
     pub absolute_line: i64,
+    /// Globally monotonic logical-line number, counted from the oldest retained
+    /// buffer line. Continuation rows share the number of their chain head.
+    /// Zero means "not computed" (test fixtures and blank placeholder rows).
+    pub logical_index: u64,
     pub cells: Arc<Vec<TerminalCell>>,
     pub wrapped: bool,
     /// A leading wide-char spacer at the wrap boundary is not display content.
@@ -341,6 +345,7 @@ mod tests {
             line_id: 0,
             source_id: 0,
             absolute_line: 0,
+            logical_index: 0,
             cells: Arc::new(vec![test_cell('a')]),
             wrapped: false,
             trailing_wide_char_spacer: false,

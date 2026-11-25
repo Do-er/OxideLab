@@ -372,6 +372,7 @@ mod tests {
             line_id: 0,
             source_id: 0,
             absolute_line: 0,
+            logical_index: 0,
             cells: Arc::new(
                 text.chars()
                     .map(|ch| TerminalCell {

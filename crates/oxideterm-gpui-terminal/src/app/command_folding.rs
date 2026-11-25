@@ -61,6 +61,25 @@ impl TerminalPane {
         self.command_folding.collapsed.clone()
     }
 
+    pub(super) fn displayed_row_for_physical_line(&self, physical: usize) -> Option<usize> {
+        let snapshot = self.displayed_snapshot();
+        let top = snapshot
+            .scrollback_lines
+            .saturating_sub(snapshot.window_display_offset());
+        let visible = self.command_folding.visible_line(physical);
+        let fold_row = visible.checked_sub(top)?;
+        if self.display_view.active() {
+            self.display_view
+                .display_point(TerminalPoint {
+                    row: fold_row,
+                    col: 0,
+                })
+                .map(|point| point.row)
+        } else {
+            Some(fold_row)
+        }
+    }
+
     pub(super) fn command_gutter_contains(&self, position: Point<Pixels>) -> bool {
         let Some(bounds) = self.bounds.filter(|bounds| bounds.contains(&position)) else {
             return false;
@@ -82,16 +101,12 @@ impl TerminalPane {
         }
         let offset = self.smooth_scroll_display_offset();
         let base = offset.ceil() as usize;
-        let top = self.visible_scroll_history().saturating_sub(base);
         let y_offset = (offset - base as f32) * self.metrics.line_height_f32();
         self.command_marks
             .iter()
             .filter_map(|mark| {
                 self.foldable_output(mark)?;
-                let row = self
-                    .command_folding
-                    .visible_line(mark.start_line)
-                    .checked_sub(top)?;
+                let row = self.displayed_row_for_physical_line(mark.start_line)?;
                 if row > self.snapshot.rows {
                     return None;
                 }
@@ -430,6 +445,13 @@ impl TerminalPane {
             }
             visible += added;
         }
+        // Normalize the folded snapshot into one visible coordinate system:
+        // every row's absolute_line counts from the oldest visible line = 0.
+        // Without this, a mixed placeholder/physical absolute_line drifts
+        // window_display_offset() and shifts command overlays and fold controls.
+        for (index, row) in result.lines.iter_mut().enumerate() {
+            row.absolute_line = index as i64 - offset as i64;
+        }
         Some(result)
     }
 
@@ -687,30 +709,36 @@ impl TerminalPane {
         let snapshot = self.displayed_snapshot();
         let offset = self.smooth_scroll_display_offset();
         let base_offset = offset.ceil() as usize;
-        let top = if self.display_view.active() {
-            snapshot
-                .scrollback_lines
-                .saturating_sub(snapshot.window_display_offset())
-        } else {
-            snapshot.scrollback_lines.saturating_sub(base_offset)
-        };
         let y_offset = (offset - base_offset as f32) * self.metrics.line_height_f32();
         self.command_folding
             .ranges
             .iter()
             .filter_map(|fold| {
-                let row = self
-                    .command_folding
-                    .visible_line(fold.lines.start)
-                    .checked_sub(top)?;
+                let row = self.displayed_row_for_physical_line(fold.lines.start)?;
                 if row > snapshot.rows {
                     return None;
                 }
                 let id = fold.command_id.clone();
                 let labels = &self.preferences.command_selection_labels;
+                // Fold counts logical lines, not physical rows: soft-wrapped
+                // continuations within the visible window do not add to the
+                // "N lines" figure. Rows scrolled out of view keep their physical
+                // count, where wrap structure is no longer recoverable.
+                let folded_logical_lines = fold.lines.len().saturating_sub(
+                    self.snapshot
+                        .lines
+                        .iter()
+                        .filter(|row| {
+                            let physical =
+                                (row.absolute_line + self.snapshot.scrollback_lines as i64)
+                                    as usize;
+                            fold.lines.contains(&physical) && row.wrapped
+                        })
+                        .count(),
+                );
                 let mut label = labels
                     .folded_output
-                    .replace("{{count}}", &fold.lines.len().to_string());
+                    .replace("{{count}}", &folded_logical_lines.to_string());
                 let failure = self
                     .command_marks
                     .iter()
@@ -786,6 +814,14 @@ mod semantic_context_tests {
             let folded = pane.folded_snapshot(0, 8).unwrap();
             assert!(folded.logical_context_for_row(0).is_none());
             assert_eq!(folded.lines[1].text(), "'abcdefghi");
+            // Folded rows must share one visible coordinate system: absolute_line
+            // increases by exactly one per visible row, placeholder included.
+            let absolute_lines = folded
+                .lines
+                .iter()
+                .map(|row| row.absolute_line)
+                .collect::<Vec<_>>();
+            assert_eq!(absolute_lines, (0..folded.lines.len() as i64).collect::<Vec<_>>());
             let context = folded.logical_context_for_row(1).unwrap();
             assert_eq!(context.text.trim_end(), "'abcdefghijklmnopqrstuvwx'");
             assert_eq!((context.start_line, context.end_line), (1, 3));

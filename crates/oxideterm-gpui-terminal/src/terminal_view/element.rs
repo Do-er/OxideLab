@@ -1275,13 +1275,13 @@ impl TerminalElement {
         index: u64,
         line_digits: usize,
     ) -> Option<BatchedTextRun> {
+        // Continuation rows are drawn blank: the logical line number and its
+        // timestamp belong to the chain head, so the gutter stays empty here.
+        if row_index > 0 && self.snapshot.lines[row_index - 1].wrapped {
+            return None;
+        }
         let time_label = &self.row_timestamps.as_ref()?.get(index)?.label;
-        let line_number = self
-            .snapshot
-            .scrollback_lines
-            .saturating_sub(self.snapshot.window_display_offset())
-            + row_index
-            + 1;
+        let line_number = self.snapshot.lines[row_index].logical_index;
         let combined_label = format!("{time_label} {line_number:>line_digits$}");
         let cells = TERMINAL_TIMESTAMP_TIME_CELLS + 1 + line_digits;
         Some(BatchedTextRun {
@@ -3074,6 +3074,7 @@ mod cache_tests {
             line_id: absolute_line.max(0) as u64,
             source_id: 0,
             absolute_line,
+            logical_index: 0,
             cells: Arc::new(cells),
             wrapped: false,
             trailing_wide_char_spacer: false,

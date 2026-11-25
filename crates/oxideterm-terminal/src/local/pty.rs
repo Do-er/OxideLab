@@ -1731,7 +1731,55 @@ pub(crate) fn snapshot_from_term_with_display_offset<T: EventListener>(
         images,
     };
     crate::logical_context::capture(term, &mut snapshot);
+    assign_logical_indices(term, &mut snapshot);
     snapshot
+}
+
+/// Assigns each snapshot row a globally monotonic logical-line number. A chain
+/// of soft-wrapped rows shares the number of its head row, so continuation rows
+/// never advance the count. Numbers start at 1 for the oldest retained buffer
+/// line and shift forward as scrollback trims history.
+///
+/// Computed here, under the full grid lock, because a chain head may sit above
+/// the visible window; view-layer code only sees a partial window and cannot
+/// reconstruct the count without the trimmed prefix.
+fn assign_logical_indices<T: EventListener>(term: &Term<T>, snapshot: &mut TerminalSnapshot) {
+    let history = term.grid().history_size() as i64;
+    let screen_lines = term.screen_lines() as i64;
+    let wraps = |line: i64| {
+        if line < -history || line >= screen_lines {
+            return false;
+        }
+        term.grid()[Line(line as i32)]
+            .last()
+            .is_some_and(|cell| cell.flags.contains(Flags::WRAPLINE))
+    };
+    let Some(first_abs) = snapshot.lines.first().map(|row| row.absolute_line) else {
+        return;
+    };
+
+    // L(first_abs) = 1 + count of rows above the window that start a fresh
+    // logical line (i.e. are not a continuation of the row above them).
+    let mut logical = 1u64;
+    for line in (-history + 1)..=first_abs.min(screen_lines - 1) {
+        if !wraps(line - 1) {
+            logical += 1;
+        }
+    }
+
+    // Walk the window: the next row is a continuation exactly when the current
+    // row is wrapped, so only non-wrapped rows advance the count. Padding rows
+    // beyond the screen (source_id == 0) carry no logical number.
+    for row in &mut snapshot.lines {
+        if row.source_id == 0 {
+            row.logical_index = 0;
+            continue;
+        }
+        row.logical_index = logical;
+        if !wraps(row.absolute_line) {
+            logical += 1;
+        }
+    }
 }
 
 /// Builds cells whose signature is finalized after cursor and input metadata are applied.
@@ -1893,6 +1941,7 @@ fn snapshot_row_from_source<T: EventListener>(
         line_id: 0,
         source_id: source.source_id,
         absolute_line: i64::from(grid_line),
+        logical_index: 0,
         wrapped: source.wrapped,
         trailing_wide_char_spacer: source.trailing_wide_char_spacer,
         active_input: false,
@@ -1911,6 +1960,7 @@ pub(crate) fn blank_snapshot_row(
         line_id: 0,
         source_id: 0,
         absolute_line: row as i64 - display_offset as i64,
+        logical_index: 0,
         wrapped: false,
         trailing_wide_char_spacer: false,
         active_input: false,
@@ -1985,6 +2035,9 @@ fn refresh_snapshot_metadata<T: EventListener>(
     snapshot.cursor_shape = content.cursor.shape.into();
     snapshot.images = graphics.visible_images(display_offset, snapshot.lines.len());
     resolve_sixel_backgrounds(&mut snapshot.images, palette, term.colors());
+    // Logical indices depend on absolute line position, so they must be
+    // recomputed on every snapshot path (full and incremental), not just once.
+    assign_logical_indices(term, snapshot);
     // New rows and metadata changes share a single hash pass after cursor/input flags are final.
     // Shared, unchanged rows retain their signatures without visiting their cells.
     metadata_rows.sort_unstable();
@@ -2056,6 +2109,36 @@ mod incremental_snapshot_tests {
                 .collect::<Vec<_>>(),
             ["one", "abcde", "fghij"]
         );
+    }
+
+    #[test]
+    fn logical_indices_share_chain_numbers_and_advance_with_history() {
+        let size = TerminalSize {
+            cols: 5,
+            rows: 6,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let mut term = Term::new(Config::default(), &size, VoidListener);
+        let mut parser = Processor::<StdSyncHandler>::new();
+        // 5 logical lines: one, two, abcdefghij (2 physical), xy.
+        parser.advance(&mut term, b"one\r\ntwo\r\nabcdefghij\r\nxy");
+        let snapshot = snapshot_from_term(
+            &term,
+            size,
+            &TerminalGraphicsState::default(),
+            &TerminalPalette::default(),
+        );
+        let indices = snapshot
+            .lines
+            .iter()
+            .map(|row| row.logical_index)
+            .collect::<Vec<_>>();
+        // A 6-row screen keeps all 5 physical rows visible with no scrollback
+        // trim. "abcdefghij" wraps to two rows sharing logical number 3, and the
+        // trailing \r\n advances the cursor onto a real (non-padding) blank row,
+        // which carries logical number 5.
+        assert_eq!(indices, vec![1, 2, 3, 3, 4, 5]);
     }
 
     #[test]
