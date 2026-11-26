@@ -2107,7 +2107,7 @@
         "editor.selectAll": "全选",
         "editor.undo": "撤销",
         "editor.redo": "重做",
-        "editor.addNextMatch": "选择下一个匹配项",
+        "editor.duplicateLine": "向下复制当前行",
         "editor.find": "文件内查找",
         "sftp.selectAll": "选择全部文件",
         "sftp.editPath": "编辑目录路径",

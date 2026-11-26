@@ -2107,7 +2107,7 @@
         "editor.selectAll": "모두 선택",
         "editor.undo": "실행 취소",
         "editor.redo": "다시 실행",
-        "editor.addNextMatch": "다음 일치 항목 선택",
+        "editor.duplicateLine": "현재 줄 복제",
         "editor.find": "파일 내 검색",
         "sftp.selectAll": "모든 파일 선택",
         "sftp.editPath": "디렉터리 경로 편집",

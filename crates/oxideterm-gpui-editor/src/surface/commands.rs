@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use gpui::{ClipboardItem, Context, Modifiers, Window};
-use oxideterm_editor_core::{BufferOffset, LineCol};
+use oxideterm_editor_core::{BufferOffset, LineCol, Selection, TextRange};
 
 use super::{EditorSaveStatus, TextEditorView, coords::floor_char_boundary, input};
 
@@ -18,6 +18,7 @@ pub enum EditorShortcut {
     Undo,
     Redo,
     AddNextMatch,
+    DuplicateLine,
     Find,
 }
 
@@ -57,6 +58,7 @@ pub enum EditorCommand {
     ReplaceCurrent(String),
     ReplaceAll(String),
     AddNextFindMatchCursor,
+    DuplicateLine,
     ClearSecondaryCursors,
     ToggleSoftWrap,
 }
@@ -86,6 +88,7 @@ impl TextEditorView {
                 self.replace_all_find_matches(replacement, cx)
             }
             EditorCommand::AddNextFindMatchCursor => self.add_next_find_match_as_cursor(cx),
+            EditorCommand::DuplicateLine => self.duplicate_line(cx),
             EditorCommand::ClearSecondaryCursors => self.clear_secondary_cursors(cx),
             EditorCommand::ToggleSoftWrap => {
                 let mut settings = self.settings.clone();
@@ -103,11 +106,39 @@ impl TextEditorView {
     }
 
     pub fn copy_selection_to_clipboard(&self, cx: &mut Context<Self>) -> bool {
-        let Some(text) = self.selected_text() else {
+        let Some(text) = self
+            .selected_text()
+            .or_else(|| self.current_line_text_if_nonempty())
+        else {
             return false;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         true
+    }
+
+    pub fn duplicate_line(&mut self, cx: &mut Context<Self>) {
+        if self.read_only {
+            return;
+        }
+        let Ok(position) = self.buffer.offset_to_line_col(self.cursor.selection().head) else {
+            return;
+        };
+        let Some(line_range) = self.buffer.line_range(position.line) else {
+            return;
+        };
+        let Some(line_text) = self.buffer.line_text(position.line) else {
+            return;
+        };
+        let target_column = position.column.min(line_text.len());
+        self.replace_range_with_caret(
+            TextRange::caret(line_range.end),
+            format!("\n{line_text}"),
+            cx,
+        );
+        let duplicated_offset = BufferOffset(line_range.end.0 + 1 + target_column);
+        self.cursor
+            .set_selection(Selection::caret(duplicated_offset));
+        cx.notify();
     }
 
     pub fn cut_selection_to_clipboard(&mut self, cx: &mut Context<Self>) -> bool {
@@ -119,10 +150,43 @@ impl TextEditorView {
             .into_iter()
             .filter_map(|selection| (!selection.is_caret()).then_some(selection.range()))
             .collect::<Vec<_>>();
-        if ranges.is_empty() || !self.copy_selection_to_clipboard(cx) {
-            return false;
+        if !ranges.is_empty() {
+            if !self.copy_selection_to_clipboard(cx) {
+                return false;
+            }
+            self.replace_ranges_with_caret(ranges, "", cx);
+            return true;
         }
-        self.replace_ranges_with_caret(ranges, "", cx);
+        self.cut_current_line_to_clipboard(cx)
+    }
+
+    fn cut_current_line_to_clipboard(&mut self, cx: &mut Context<Self>) -> bool {
+        let Ok(position) = self.buffer.offset_to_line_col(self.cursor.selection().head) else {
+            return false;
+        };
+        let Some(line_range) = self.buffer.line_range(position.line) else {
+            return false;
+        };
+        let Some(line_text) = self.buffer.line_text(position.line) else {
+            return false;
+        };
+        let delete_range = if let Some(next_line_range) = self.buffer.line_range(position.line + 1)
+        {
+            TextRange::new(line_range.start, next_line_range.start)
+        } else if position.line > 0
+            && let Some(prev_line_range) = self.buffer.line_range(position.line - 1)
+        {
+            TextRange::new(prev_line_range.end, line_range.end)
+        } else {
+            if line_range.is_empty() {
+                return false;
+            }
+            line_range
+        };
+        if !line_text.is_empty() {
+            cx.write_to_clipboard(ClipboardItem::new_string(line_text));
+        }
+        self.replace_range_with_caret(delete_range, "", cx);
         true
     }
 
@@ -160,6 +224,7 @@ impl TextEditorView {
                     EditorShortcut::Undo => self.undo(cx),
                     EditorShortcut::Redo => self.redo(cx),
                     EditorShortcut::AddNextMatch => self.add_next_find_match_as_cursor(cx),
+                    EditorShortcut::DuplicateLine => self.duplicate_line(cx),
                     EditorShortcut::Find => {
                         if !self.open_search(cx) {
                             return;
@@ -207,7 +272,7 @@ impl TextEditorView {
                 return;
             }
             if matches_tauri_plain_mod_key(key, modifiers, "d", cx) {
-                self.add_next_find_match_as_cursor(cx);
+                self.duplicate_line(cx);
                 return;
             }
         }
@@ -253,6 +318,15 @@ impl TextEditorView {
             })
             .collect::<Vec<_>>();
         (!parts.is_empty()).then(|| parts.join("\n"))
+    }
+
+    fn current_line_text_if_nonempty(&self) -> Option<String> {
+        let position = self
+            .buffer
+            .offset_to_line_col(self.cursor.selection().head)
+            .ok()?;
+        let line = self.buffer.line_text(position.line)?;
+        (!line.is_empty()).then_some(line)
     }
 
     fn move_to_line_boundary(&mut self, to_end: bool, extend: bool, cx: &mut Context<Self>) {

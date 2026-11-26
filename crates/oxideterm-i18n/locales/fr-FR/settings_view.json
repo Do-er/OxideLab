@@ -2107,7 +2107,7 @@
         "editor.selectAll": "Tout sélectionner",
         "editor.undo": "Annuler",
         "editor.redo": "Rétablir",
-        "editor.addNextMatch": "Sélectionner la prochaine occurrence",
+        "editor.duplicateLine": "Dupliquer la ligne actuelle",
         "editor.find": "Rechercher dans le fichier",
         "sftp.selectAll": "Sélectionner tous les fichiers",
         "sftp.editPath": "Modifier le chemin du dossier",

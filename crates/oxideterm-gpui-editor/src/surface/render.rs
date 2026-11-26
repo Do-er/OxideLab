@@ -782,6 +782,10 @@ impl TextEditorView {
                         }
                         if event.modifiers.alt {
                             this.add_cursor_at(offset, cx);
+                        } else if !event.modifiers.shift && event.click_count >= 3 {
+                            this.select_line_at(offset, cx);
+                        } else if !event.modifiers.shift && event.click_count == 2 {
+                            this.select_word_at(offset, cx);
                         } else {
                             let anchor = if event.modifiers.shift {
                                 this.cursor.selection().anchor
@@ -790,6 +794,8 @@ impl TextEditorView {
                             };
                             this.start_selection_drag(anchor, offset, cx);
                         }
+                    } else if !event.modifiers.shift && event.click_count >= 3 {
+                        this.select_line(row_display.line, cx);
                     } else {
                         let raw_column = row_display.start_col
                             + this.visual_column_for_window_x(event.position.x);

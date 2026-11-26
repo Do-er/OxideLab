@@ -2107,7 +2107,7 @@
         "editor.selectAll": "すべて選択",
         "editor.undo": "元に戻す",
         "editor.redo": "やり直す",
-        "editor.addNextMatch": "次の一致箇所を選択",
+        "editor.duplicateLine": "現在の行を複製",
         "editor.find": "ファイル内を検索",
         "sftp.selectAll": "すべてのファイルを選択",
         "sftp.editPath": "ディレクトリのパスを編集",

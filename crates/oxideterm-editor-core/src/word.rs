@@ -1,9 +1,14 @@
 // Copyright (C) 2026 AnalyseDeCircuit
 // SPDX-License-Identifier: GPL-3.0-only
 
-use crate::BufferOffset;
+use crate::{BufferOffset, TextRange};
 
 pub fn word_at(source: &str, offset: BufferOffset) -> String {
+    let range = word_range(source, offset);
+    source[range.start.0..range.end.0].to_string()
+}
+
+pub fn word_range(source: &str, offset: BufferOffset) -> TextRange {
     let offset = floor_char_boundary(source, offset.0.min(source.len()));
     let start = source[..offset]
         .char_indices()
@@ -16,7 +21,36 @@ pub fn word_at(source: &str, offset: BufferOffset) -> String {
         .find(|(_, ch)| !is_word_char(*ch))
         .map(|(index, _)| offset + index)
         .unwrap_or(source.len());
-    source[start..end].to_string()
+    TextRange::new(BufferOffset(start), BufferOffset(end))
+}
+
+pub fn selection_word_range(source: &str, offset: BufferOffset) -> TextRange {
+    let offset = floor_char_boundary(source, offset.0.min(source.len()));
+    let range = word_range(source, BufferOffset(offset));
+    if !range.is_empty() || offset >= source.len() {
+        return range;
+    }
+    let Some(ch) = source[offset..].chars().next() else {
+        return TextRange::caret(BufferOffset(offset));
+    };
+    if ch.is_whitespace() && ch != '\n' && ch != '\r' {
+        let start = source[..offset]
+            .char_indices()
+            .rev()
+            .find(|(_, c)| !(c.is_whitespace() && *c != '\n' && *c != '\r'))
+            .map(|(index, c)| index + c.len_utf8())
+            .unwrap_or(0);
+        let end = source[offset..]
+            .char_indices()
+            .find(|(_, c)| !(c.is_whitespace() && *c != '\n' && *c != '\r'))
+            .map(|(index, _)| offset + index)
+            .unwrap_or(source.len());
+        return TextRange::new(BufferOffset(start), BufferOffset(end));
+    }
+    TextRange::new(
+        BufferOffset(offset),
+        BufferOffset(offset + ch.len_utf8()),
+    )
 }
 
 fn floor_char_boundary(text: &str, byte: usize) -> usize {

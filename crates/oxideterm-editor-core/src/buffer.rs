@@ -317,6 +317,12 @@ impl TextBuffer {
         Some(self.storage.slice_to_string(start..end))
     }
 
+    pub fn line_range(&self, line: usize) -> Option<TextRange> {
+        let start = self.line_starts.get(line)?;
+        let end = self.line_end_offset(line)?.0;
+        Some(TextRange::new(BufferOffset(start), BufferOffset(end)))
+    }
+
     pub fn word_at(&self, offset: BufferOffset) -> String {
         let byte = offset.0.min(self.len());
         let line = self.line_starts.line_for_offset(byte);
@@ -325,6 +331,20 @@ impl TextBuffer {
             crate::word_at(text, BufferOffset(byte - start))
         })
         .unwrap_or_default()
+    }
+
+    pub fn selection_word_range_at(&self, offset: BufferOffset) -> TextRange {
+        let byte = offset.0.min(self.len());
+        let line = self.line_starts.line_for_offset(byte);
+        let start = self.line_starts.get(line).unwrap();
+        self.with_line_text(line, |text| {
+            let local = crate::word::selection_word_range(text, BufferOffset(byte - start));
+            TextRange::new(
+                BufferOffset(start + local.start.0),
+                BufferOffset(start + local.end.0),
+            )
+        })
+        .unwrap_or_else(|| TextRange::caret(BufferOffset(byte)))
     }
 
     pub fn with_line_text<R>(&self, line: usize, f: impl FnOnce(&str) -> R) -> Option<R> {

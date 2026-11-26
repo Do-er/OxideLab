@@ -2107,7 +2107,7 @@
         "editor.selectAll": "Chọn tất cả",
         "editor.undo": "Hoàn tác",
         "editor.redo": "Làm lại",
-        "editor.addNextMatch": "Chọn kết quả trùng khớp tiếp theo",
+        "editor.duplicateLine": "Nhân đôi dòng hiện tại",
         "editor.find": "Tìm trong tệp",
         "sftp.selectAll": "Chọn tất cả tệp",
         "sftp.editPath": "Sửa đường dẫn thư mục",

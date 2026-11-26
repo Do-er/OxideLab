@@ -542,7 +542,7 @@ pub(crate) static ACTION_DEFINITIONS: LazyLock<Vec<ActionDefinition>> = LazyLock
             KeyCombo::ctrl_shift("z"),
         ),
         def(
-            "editor.addNextMatch",
+            "editor.duplicateLine",
             ActionScope::Editor,
             KeyCombo::cmd("d"),
             KeyCombo::ctrl("d"),
@@ -2348,7 +2348,7 @@ pub(crate) fn install_context_keybindings(overrides: &Map<String, Value>, cx: &m
         ("editor.selectAll", EditorShortcut::SelectAll),
         ("editor.undo", EditorShortcut::Undo),
         ("editor.redo", EditorShortcut::Redo),
-        ("editor.addNextMatch", EditorShortcut::AddNextMatch),
+        ("editor.duplicateLine", EditorShortcut::DuplicateLine),
         ("editor.find", EditorShortcut::Find),
     ] {
         let definition = action_definition(id).expect("editor shortcut is registered");

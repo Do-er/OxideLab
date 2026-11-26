@@ -1564,6 +1564,33 @@ impl TextEditorView {
         cx.notify();
     }
 
+    fn apply_click_selection(&mut self, range: TextRange, cx: &mut Context<Self>) {
+        self.selection_scroll_task = None;
+        self.selection_drag = None;
+        self.cursor
+            .set_selection(Selection::new(range.start, range.end));
+        self.secondary_selections.clear();
+        self.marked_text = None;
+        cx.notify();
+    }
+
+    fn select_word_at(&mut self, offset: BufferOffset, cx: &mut Context<Self>) {
+        let range = self.buffer.selection_word_range_at(offset);
+        self.apply_click_selection(range, cx);
+    }
+
+    fn select_line_at(&mut self, offset: BufferOffset, cx: &mut Context<Self>) {
+        if let Ok(pos) = self.buffer.offset_to_line_col(offset) {
+            self.select_line(pos.line, cx);
+        }
+    }
+
+    fn select_line(&mut self, line: usize, cx: &mut Context<Self>) {
+        if let Some(range) = self.buffer.line_range(line) {
+            self.apply_click_selection(range, cx);
+        }
+    }
+
     fn drag_selection_to_point(
         &mut self,
         point: Point<Pixels>,
