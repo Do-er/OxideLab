@@ -4,8 +4,7 @@ use super::*;
 use gpui::EntityInputHandler;
 use oxideterm_gpui_editor::{EditorContextMenuLabels, TextEditorView};
 use oxideterm_gpui_ui::search_bar::{
-    search_action_button, search_input_height, search_mode_button, search_mode_group, search_panel,
-    search_row,
+    search_action_button, search_mode_button, search_mode_group, search_panel, search_row,
 };
 use oxideterm_quick_commands::{
     PreparedQuickCommand, QuickCommand, QuickCommandContextValues, QuickCommandRisk,
@@ -3680,10 +3679,8 @@ impl WorkspaceApp {
         let Some(editor) = search.editor.clone() else {
             return div().into_any_element();
         };
-        let input_height = search_input_height(
-            editor.read(cx).buffer().line_count() as usize,
-            editor.read(cx).line_height(),
-        );
+        let editor_height = editor.read(cx).line_height()
+            * (editor.read(cx).buffer().line_count() as usize).clamp(1, 4) as f32;
         let has_query = !search.query.is_empty();
         let match_count = search.match_count;
         let active_match = search.active_match.filter(|index| *index < match_count);
@@ -3732,8 +3729,17 @@ impl WorkspaceApp {
                                     .aria_label(self.i18n.t("search.placeholder"))
                                     .flex_1()
                                     .min_w_0()
-                                    .h(px(input_height))
-                                    .child(editor),
+                                    .min_h(px(28.0))
+                                    .flex()
+                                    .items_center()
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(move |this, _, window, cx| {
+                                            this.focus_search_editor(pane_id, window, cx);
+                                            cx.stop_propagation();
+                                        }),
+                                    )
+                                    .child(div().w_full().h(px(editor_height)).child(editor)),
                             )
                             .child({
                                 let mut row = search_mode_group();

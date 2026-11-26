@@ -48,6 +48,8 @@ pub fn search_mode_button(tokens: &ThemeTokens, text: &'static str, selected: bo
     icon_button(
         tokens,
         div()
+            .text_size(px(11.0))
+            .line_height(relative(1.0))
             .text_color(rgb(if selected {
                 accent
             } else {
@@ -56,13 +58,15 @@ pub fn search_mode_button(tokens: &ThemeTokens, text: &'static str, selected: bo
             .child(text)
             .into_any_element(),
         IconButtonOptions {
-            background: selected.then_some(rgba((accent << 8) | 0x33)),
-            hover_background: selected.then_some(rgba((accent << 8) | 0x4d)),
+            background: selected.then_some(rgba((accent << 8) | 0x26)),
+            hover_background: selected.then_some(rgba((accent << 8) | 0x3d)),
             border: Some(if selected {
-                rgb(accent)
+                rgba((accent << 8) | 0x88)
             } else {
                 rgba(0x00000000)
             }),
+            idle_opacity: if selected { 1.0 } else { 0.85 },
+            hover_opacity: Some(1.0),
             ..IconButtonOptions::compact(22.0)
         },
     )
@@ -90,6 +94,8 @@ pub fn search_action_button(
             .into_any_element(),
         IconButtonOptions {
             disabled,
+            idle_opacity: 0.8,
+            hover_opacity: Some(1.0),
             ..IconButtonOptions::compact(28.0)
         },
     )
