@@ -1095,6 +1095,17 @@ impl TerminalSessionBackend for SshPtySession {
         self.shared.core.lock().snapshot_incremental(previous)
     }
 
+    fn snapshot_incremental_with_window(
+        &self,
+        previous: &TerminalSnapshot,
+        window: crate::SnapshotWindow,
+    ) -> TerminalSnapshot {
+        self.shared
+            .core
+            .lock()
+            .snapshot_incremental_with_window(previous, window)
+    }
+
     fn snapshot_with_display_offset(
         &self,
         display_offset: usize,
@@ -1105,6 +1116,19 @@ impl TerminalSessionBackend for SshPtySession {
             .core
             .lock()
             .snapshot_with_display_offset(display_offset, rows, previous)
+    }
+
+    fn snapshot_with_display_offset_and_window(
+        &self,
+        display_offset: usize,
+        rows: usize,
+        window: crate::SnapshotWindow,
+        previous: Option<&TerminalSnapshot>,
+    ) -> TerminalSnapshot {
+        self.shared
+            .core
+            .lock()
+            .snapshot_with_display_offset_and_window(display_offset, rows, window, previous)
     }
 
     fn terminate_active_task(&mut self) -> Result<()> {

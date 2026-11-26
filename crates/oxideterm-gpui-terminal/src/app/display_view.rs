@@ -363,6 +363,6 @@ mod tests {
         base.generation = 3;
         base.scrollback_lines = 4;
         assert!(view.refresh(&base, true));
-        assert_eq!(view.snapshot().unwrap().cols, 4);
+        assert_eq!(view.snapshot().unwrap().cols, 2);
     }
 }

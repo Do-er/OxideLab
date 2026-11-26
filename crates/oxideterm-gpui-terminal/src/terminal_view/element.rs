@@ -3057,16 +3057,18 @@ mod cache_tests {
                 cursor: col == cursor_col,
             })
             .collect::<Vec<_>>();
-        cells.resize_with(cursor_col.saturating_add(1), || TerminalCell {
-            ch: ' ',
-            wide: false,
-            fg,
-            bg,
-            style_origin: Default::default(),
-            attrs: Default::default(),
-            extra: None,
-            cursor: false,
-        });
+        if cells.len() <= cursor_col {
+            cells.resize_with(cursor_col.saturating_add(1), || TerminalCell {
+                ch: ' ',
+                wide: false,
+                fg,
+                bg,
+                style_origin: Default::default(),
+                attrs: Default::default(),
+                extra: None,
+                cursor: false,
+            });
+        }
         if let Some(cursor_cell) = cells.get_mut(cursor_col) {
             cursor_cell.cursor = true;
         }
@@ -3086,11 +3088,12 @@ mod cache_tests {
     }
 
     fn snapshot(display_offset: usize, lines: Vec<TerminalRow>) -> TerminalSnapshot {
+        let cols = lines.iter().map(|line| line.cells.len()).max().unwrap_or(1);
         TerminalSnapshot {
             logical_context: Vec::new(),
             generation: 1,
             buffer_reset_generation: 0,
-            cols: 1,
+            cols,
             rows: lines.len(),
             cursor_col: 0,
             cursor_row: 0,

@@ -406,6 +406,27 @@ impl TerminalSessionBackend for PlaybackTerminalSession {
         )
     }
 
+    fn snapshot_incremental_with_window(
+        &self,
+        previous: &TerminalSnapshot,
+        window: crate::SnapshotWindow,
+    ) -> TerminalSnapshot {
+        if window == crate::SnapshotWindow::Viewport {
+            return self.snapshot_incremental(previous);
+        }
+        let display_offset = self.term.lock().grid().display_offset();
+        self.snapshot_with_display_offset_and_window(
+            display_offset,
+            previous.rows,
+            window,
+            Some(previous),
+        )
+    }
+
+    fn display_offset(&self) -> usize {
+        self.term.lock().grid().display_offset()
+    }
+
     fn terminate_active_task(&mut self) -> Result<()> {
         Ok(())
     }

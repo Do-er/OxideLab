@@ -3025,7 +3025,10 @@ impl TerminalPane {
                 this.selected_search_match = if matches.is_empty() {
                     None
                 } else if this.pending_search_reveal {
-                    let snapshot = this.terminal.lock().snapshot();
+                    let snapshot = {
+                        let mut terminal = this.terminal.lock();
+                        this.snapshot_for_current_view(&mut terminal)
+                    };
                     this.snapshot = this.stamp_snapshot(snapshot);
                     this.nearest_search_match(&matches)
                 } else {
@@ -6250,9 +6253,7 @@ mod tests {
         });
 
         let cell_width = pane.read_with(cx, |pane, _| pane.metrics.cell_width_f32());
-        let available_width = pane.read_with(cx, |pane, _| {
-            f32::from(bounds.size.width) - TERMINAL_CONTENT_PADDING * 2.0
-        });
+        let available_width = f32::from(bounds.size.width) - TERMINAL_CONTENT_PADDING * 2.0;
         let overflowing_cols = whole_cells_in_span(available_width, cell_width).max(1) + 2;
         pane.update(cx, |pane, cx| {
             pane.feed_recording_output("x".repeat(overflowing_cols).as_bytes(), cx);
@@ -6334,6 +6335,48 @@ mod tests {
                     .collect::<Vec<_>>(),
                 ["abcdefghij", "xy"]
             );
+        });
+    }
+
+    #[gpui::test]
+    fn no_wrap_keeps_viewport_filled_when_scrolling_past_wrapped_chains(cx: &mut TestAppContext) {
+        // 5 columns, 5 rows. Content has 9 logical lines, one of which
+        // ("abcdefghijklmno") wraps to three physical rows. After disabling wrap
+        // the viewport must stay filled whenever there is enough content, even
+        // while scrolling so the wrapped chain stays on screen.
+        let (pane, cx) = cx.add_window_view(|window, cx| {
+            TerminalPane::new_recording_playback(5, 5, Default::default(), window, cx).unwrap()
+        });
+        pane.update(cx, |pane, cx| {
+            pane.feed_recording_output(
+                b"1\r\n2\r\n3\r\nabcdefghijklmno\r\n5\r\n6\r\n7\r\n8\r\n9",
+                cx,
+            );
+            pane.tick(cx);
+            pane.toggle_terminal_wrap(cx);
+        });
+        cx.update(|window, cx| {
+            pane.update(cx, |pane, cx| {
+                let _ = pane.render(window, cx).into_any_element();
+            })
+        });
+        pane.update(cx, |pane, cx| {
+            pane.refresh_display_view();
+            for _ in 0..12 {
+                pane.refresh_display_view();
+                let first = pane
+                    .displayed_snapshot()
+                    .lines
+                    .first()
+                    .map(|row| row.text().trim_end().to_owned());
+                if first.as_deref() == Some("3") {
+                    break;
+                }
+                pane.apply_scroll_action(TerminalScrollAction::LineUp, cx);
+            }
+            pane.refresh_display_view();
+            let lines = pane.displayed_snapshot().lines.len();
+            assert_eq!(lines, 5, "viewport must stay filled while scrollback remains");
         });
     }
 

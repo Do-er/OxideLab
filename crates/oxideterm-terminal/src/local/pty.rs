@@ -1344,6 +1344,13 @@ fn resolve_snapshot_window<T: EventListener>(
         }
         end += 1;
     }
+    while chains < count && top > -history {
+        top -= 1;
+        while top > -history && wraps(top - 1) {
+            top -= 1;
+        }
+        chains += 1;
+    }
     ((-top) as usize, (end - top).max(1) as usize)
 }
 
@@ -1538,19 +1545,44 @@ pub(crate) fn scroll_display_logical<T: EventListener>(term: &mut Term<T>, delta
     let history = term.grid().history_size() as i32;
     let screen_lines = term.screen_lines() as i32;
     let original_offset = term.grid().display_offset() as i32;
-    let mut top = -original_offset;
+
+    // At display_offset == 0, resolve_snapshot_window anchors at the bottom and
+    // walks up `screen_lines` logical chains, so the visible top may already sit
+    // in history (< 0). Anchor upward/downward steps against that bottom window
+    // top so scrolling never lands in a partial-screen dead zone.
+    let mut bottom_window_top = screen_lines - 1;
+    while bottom_window_top > -history && wraps(bottom_window_top - 1) {
+        bottom_window_top -= 1;
+    }
+    let mut chains = 1;
+    while chains < screen_lines && bottom_window_top > -history {
+        bottom_window_top -= 1;
+        while bottom_window_top > -history && wraps(bottom_window_top - 1) {
+            bottom_window_top -= 1;
+        }
+        chains += 1;
+    }
+    let bottom_anchor = bottom_window_top.min(0);
+
+    let mut top = if original_offset == 0 && delta > 0 {
+        bottom_anchor
+    } else {
+        -original_offset
+    };
+    let mut moved = false;
     for _ in 0..delta.unsigned_abs() {
         while top > -history && wraps(top - 1) {
             top -= 1;
         }
         if delta > 0 {
-            if top == -history {
+            if top <= -history {
                 break;
             }
             top -= 1;
             while top > -history && wraps(top - 1) {
                 top -= 1;
             }
+            moved = true;
         } else {
             if top >= 0 {
                 break;
@@ -1558,8 +1590,17 @@ pub(crate) fn scroll_display_logical<T: EventListener>(term: &mut Term<T>, delta
             while top < screen_lines && wraps(top) {
                 top += 1;
             }
-            top = (top + 1).min(0);
+            top += 1;
+            if top >= bottom_anchor {
+                top = 0;
+                moved = true;
+                break;
+            }
+            moved = true;
         }
+    }
+    if !moved {
+        return;
     }
     let physical_delta = -top - original_offset;
     if physical_delta != 0 {

@@ -613,7 +613,10 @@ impl TerminalPane {
             let physical_offset_before = terminal.display_offset();
             let delta = terminal_scroll_delta(scroll_delta.rows);
             let snapshot = if self.logical_view_active() {
-                terminal.scroll_lines(delta);
+                // No-wrap displays one logical line per wrapped chain, so scroll
+                // steps advance logical lines; scroll_logical_lines converts back
+                // to a physical display offset, keeping the scrollbar accurate.
+                terminal.scroll_logical_lines(delta);
                 self.snapshot_for_current_view(&mut terminal)
             } else if let Some(offset) = folded_offset {
                 terminal.scroll_to_display_offset(offset);
@@ -1593,14 +1596,15 @@ impl TerminalPane {
         let snapshot = {
             let mut terminal = self.terminal.lock();
             if self.logical_view_active() {
-                // Scroll always advances physical rows; the logical-line view is
-                // only a presentation transform. Using physical units keeps the
-                // scrollbar, wheel, and page steps consistent with display_offset.
+                // No-wrap advances one logical line per wrapped chain; page steps
+                // use the viewport row count as logical lines, then convert back
+                // to a physical display offset internally.
+                let page = self.snapshot.rows.saturating_sub(1).max(1) as i32;
                 match action {
-                    TerminalScrollAction::PageUp => terminal.page_up(),
-                    TerminalScrollAction::PageDown => terminal.page_down(),
-                    TerminalScrollAction::LineUp => terminal.scroll_lines(1),
-                    TerminalScrollAction::LineDown => terminal.scroll_lines(-1),
+                    TerminalScrollAction::PageUp => terminal.scroll_logical_lines(page),
+                    TerminalScrollAction::PageDown => terminal.scroll_logical_lines(-page),
+                    TerminalScrollAction::LineUp => terminal.scroll_logical_lines(1),
+                    TerminalScrollAction::LineDown => terminal.scroll_logical_lines(-1),
                     TerminalScrollAction::Top => terminal.scroll_to_top(),
                     TerminalScrollAction::Bottom => terminal.scroll_to_bottom(),
                 }
@@ -1641,7 +1645,10 @@ impl TerminalPane {
             .min(matches.len() - 1);
         self.selected_search_match =
             if std::mem::take(&mut self.search_navigation_needs_viewport_anchor) {
-                let snapshot = self.terminal.lock().snapshot();
+                let snapshot = {
+                    let mut terminal = self.terminal.lock();
+                    self.snapshot_for_current_view(&mut terminal)
+                };
                 self.snapshot = self.stamp_snapshot(snapshot);
                 self.nearest_search_match(&matches)
             } else {
@@ -1693,7 +1700,10 @@ impl TerminalPane {
     ) {
         // Search reads the live buffer, which can be ahead of the painted frame.
         // Refresh its history origin before translating relative result lines.
-        let snapshot = self.terminal.lock().snapshot();
+        let snapshot = {
+            let mut terminal = self.terminal.lock();
+            self.snapshot_for_current_view(&mut terminal)
+        };
         self.snapshot = self.stamp_snapshot(snapshot);
         self.expand_folds_for_search(search_match);
         let line =

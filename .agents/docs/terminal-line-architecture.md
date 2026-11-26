@@ -72,10 +72,12 @@ TerminalElement（按显示行、可见列排版与绘制）
 
 ### 5.1 滚动偏移与窗口首行分离
 
-- `TerminalSnapshot.display_offset`：**用户滚动锚点**，底部恒为 `0`，永远按物理行。
-- `TerminalSnapshot.window_display_offset()`：**快照实际首行**的物理偏移。no-wrap 为包含完整长行而多取的上方物理行只能体现在这里，**不得覆盖 `display_offset`**。
-
-滑杆错乱的根因正是后端曾把窗口偏移写回 `display_offset`，导致滚动位置被长行补齐污染。现已分离，且滚轮/翻页统一按物理行滚动。
+- `TerminalSnapshot.display_offset`：**用户滚动锚点**，底部恒为 `0`，始终以物理行记录，作为滑杆比例、选区与命令标记的稳定基准。
+- `TerminalSnapshot.window_display_offset()`：**快照实际首行**的物理偏移。关闭自动换行时为包含完整长行而向上补齐的物理行只体现在这里，与 `display_offset` 保持分离。
+- **no-wrap 滚动与视口填充合同**：
+  - 存在纵向滑杆（有 scrollback、内容超过一屏）时，滚轮与翻页通过 `scroll_logical_lines` / `scroll_display_logical` 按**逻辑行**步进，并以底部满屏窗口首行 `bottom_anchor` 为基准换算为物理 `display_offset`，使视口在任意滚动位置均填满显示行，向下回到 `bottom_anchor` 及以下时直接对齐 `display_offset = 0`。
+  - 只有合并后的总逻辑行数少于一屏高度时，内容从顶部对齐排列并允许底部留白，且不显示纵向滑杆。
+  - 所有 `TerminalBackend` 实现（含本地 PTY、SSH worker、SSH PTY、Mosh、Telnet、Serial 与 Playback）均需提供 `snapshot_incremental_with_window` 与 `snapshot_with_display_offset_and_window`，确保滚动路径与渲染路径使用一致的 `SnapshotWindow::LogicalLines` 窗口语义。
 
 ### 5.2 逻辑行号的计算位置
 
@@ -125,7 +127,7 @@ TerminalElement（按显示行、可见列排版与绘制）
 
 ## 七、验收标准
 
-- 关闭自动换行后，滑杆大小与位置与实际内容一致，滚轮、翻页、拖动落点对齐完整逻辑行。
+- 关闭自动换行后，滑杆大小与位置与实际内容一致，滚轮与翻页按逻辑行步进并保持满屏填充（仅总逻辑行数不足一屏时顶部对齐留白且不显示滑杆），拖动落点对齐完整逻辑行。
 - 行号只在逻辑行首行显示，续行留白且不占号；时间戳随续行修改更新。
 - scrollback 裁剪后行号整体前移，不出现跳跃或重复。
 - 命令标记高亮、折叠按钮、悬停操作在普通 / no-wrap / 折叠三种模式下坐标一致。
