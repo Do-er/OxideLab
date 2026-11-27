@@ -334,17 +334,26 @@ impl WorkspaceApp {
             .as_ref()
             .is_some_and(|hops| !hops.is_empty())
         {
-            match self.expand_saved_connection_tree(&host_id, config, title) {
-                Ok(expansion) => expansion.target_node_id,
-                Err(error) => {
-                    self.push_command_palette_toast(
-                        self.tunnel_names(&ids),
-                        Some(error.to_string()),
-                        TerminalNoticeVariant::Error,
-                        cx,
-                    );
-                    return None;
-                }
+            // A forwarding consumer joins the jump chain that already owns this
+            // route; only an unknown route materializes one. The start queue
+            // brings a reused tree back up exactly as it does a fresh one.
+            let reused = self
+                .attach_reused_routed_saved_node(host_id.as_str(), &config)
+                .map(|(node_id, _)| node_id);
+            match reused {
+                Some(node_id) => node_id,
+                None => match self.expand_saved_connection_tree(&host_id, config, title) {
+                    Ok(expansion) => expansion.target_node_id,
+                    Err(error) => {
+                        self.push_command_palette_toast(
+                            self.tunnel_names(&ids),
+                            Some(error.to_string()),
+                            TerminalNoticeVariant::Error,
+                            cx,
+                        );
+                        return None;
+                    }
+                },
             }
         } else {
             self.materialize_ssh_root_node(config, title, Some(host_id))

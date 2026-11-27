@@ -642,7 +642,7 @@ impl WorkspaceApp {
         mut config: SshConfig,
         title: String,
         mut intent: SshConnectionIntent,
-        save_after_open: Option<SaveConnectionRequest>,
+        mut save_after_open: Option<SaveConnectionRequest>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -678,6 +678,28 @@ impl WorkspaceApp {
                     cx,
                 );
             });
+            return;
+        }
+        if let SshConnectionIntent::ConnectSaved {
+            id,
+            auth_save_target,
+        } = &mut intent
+            && let Some(node_id) = self.reuse_routed_saved_terminal(
+                id.as_str(),
+                &config,
+                &mut save_after_open,
+                window,
+                cx,
+            )
+        {
+            // The jump chain is materialized already; a repeated open adds one
+            // shell on its target instead of expanding a second tree. Consent
+            // carries over to the reused node exactly as it does after expansion.
+            self.arm_saved_auth_save(&node_id, auth_save_target.take());
+            self.session_manager.update(cx, |session_manager, cx| {
+                session_manager.set_status(None, cx);
+            });
+            cx.notify();
             return;
         }
         let upstream_proxy = config.upstream_proxy.take();

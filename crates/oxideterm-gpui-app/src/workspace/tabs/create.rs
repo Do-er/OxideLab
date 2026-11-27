@@ -327,6 +327,32 @@ fn reusable_direct_root_node_for_saved_config(
     })
 }
 
+fn reusable_routed_saved_node_for_config(
+    node_router: &NodeRouter,
+    config: &SshConfig,
+    saved_connection_id: &str,
+) -> Option<NodeId> {
+    // A routed saved connection is materialized as one node per hop, so the saved
+    // index only caches the last target and cannot decide whether the route still
+    // exists. Reopening it after a restart, a disconnect, or a dropped index must
+    // find that target instead of expanding a second tree. Only a node that
+    // already belongs to this saved profile or to no profile at all may serve the
+    // reopen; another profile's tree stays its own.
+    node_router.flatten_tree().into_iter().find_map(|node| {
+        let node_id = NodeId::new(node.id);
+        if node.depth == 0 || !saved_node_route_matches_config(node_router, &node_id, config) {
+            return None;
+        }
+        let owned_here = node_router.node_metadata(&node_id).is_some_and(|snapshot| {
+            snapshot
+                .origin
+                .saved_connection_id()
+                .is_none_or(|owner| owner == saved_connection_id)
+        });
+        owned_here.then_some(node_id)
+    })
+}
+
 impl WorkspaceApp {
     pub(crate) fn open_native_connection_handoff(
         &mut self,
@@ -1090,6 +1116,74 @@ impl WorkspaceApp {
         accepted_config: &SshConfig,
     ) -> Option<SshConfig> {
         updated_saved_node_config_for_connect(&self.node_router, node_id, accepted_config)
+    }
+
+    /// Finds the live target of a saved routed connection for a new consumer.
+    ///
+    /// Both terminals and forwarding consume a saved jump path, and each must add
+    /// its consumer to the tree that already carries the route instead of
+    /// materializing a second one. The saved index only caches the last target, so
+    /// the route itself decides here. Every hop is projected into the workspace
+    /// first, because consumers read hop readiness from the workspace projection.
+    pub(in crate::workspace) fn attach_reused_routed_saved_node(
+        &mut self,
+        saved_connection_id: &str,
+        config: &SshConfig,
+    ) -> Option<(NodeId, SshConfig)> {
+        let node_id = reusable_routed_saved_node_for_config(
+            &self.node_router,
+            config,
+            saved_connection_id,
+        )?;
+        let path_node_ids = self.node_router.path_to_node(&node_id).ok()?;
+        for path_node_id in &path_node_ids {
+            self.ensure_workspace_ssh_node_from_runtime(path_node_id);
+        }
+        self.associate_existing_node_with_saved_connection(&node_id, saved_connection_id);
+        let node_config = self.config_for_reused_saved_node(&node_id, config)?;
+        Some((node_id, node_config))
+    }
+
+    /// Reuses the materialized tree of a saved routed connection for one more shell.
+    pub(in crate::workspace) fn reuse_routed_saved_terminal(
+        &mut self,
+        saved_connection_id: &str,
+        config: &SshConfig,
+        save_after_open: &mut Option<SaveConnectionRequest>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<NodeId> {
+        let (node_id, node_config) =
+            self.attach_reused_routed_saved_node(saved_connection_id, config)?;
+        if let Some(connection) = self.connection_store.get(saved_connection_id)
+            && let Some(node) = self.ssh_nodes.get_mut(&node_id)
+        {
+            // The reopened profile owns this tree's per-shell policy.
+            node.terminal_options = connection.options.terminal.clone();
+            node.dedicated_new_terminal_connection =
+                connection.options.dedicated_new_terminal_connection;
+            node.ssh_channel_strategy = connection.options.ssh_channel_strategy;
+        }
+        let (node_title, node_saved_connection_id) = self
+            .ssh_nodes
+            .get(&node_id)
+            .map(|node| (node.title.clone(), node.saved_connection_id.clone()))?;
+        // The reopened profile still supplies the new shell's command and policy.
+        let post_connect_command = config.post_connect_command.clone();
+        // Matching the route already answers the reopen: the caller must not expand
+        // another tree even when the terminal itself cannot be created right now.
+        let _ = self.queue_ssh_terminal_tab_for_node_with_mark_used(
+            node_id.clone(),
+            post_connect_command,
+            node_config,
+            node_title,
+            node_saved_connection_id,
+            Some(saved_connection_id.to_string()),
+            save_after_open.take(),
+            window,
+            cx,
+        );
+        Some(node_id)
     }
 
     /// Opens one more terminal on the connected node that owns this saved route.
@@ -2298,6 +2392,72 @@ mod create_tests {
             !saved_node_route_matches_config(&router, &expansion.target_node_id, &changed_hop),
             "a changed hop negotiation policy must not reuse the existing tree"
         );
+    }
+
+    #[test]
+    fn routed_saved_node_is_found_by_route_without_the_saved_index() {
+        // Reopening a routed profile goes through a fresh expansion unless the
+        // live tree is found by its route. This pins the reuse scan that the
+        // saved-node index is not required to feed. Readiness is deliberately not
+        // part of the decision: the fixture below is freshly expanded and has no
+        // transport, so a restart or a dropped link must still reuse the tree.
+        let router = NodeRouter::new(SshConnectionRegistry::new(ConnectionPoolConfig::default()));
+        let expansion = router
+            .expand_manual_preset(
+                "saved-a",
+                vec![SshConfig::password("jump.example.com", 22, "ops", "pw")],
+                SshConfig::password("192.168.1.10", 22, "root", "pw"),
+            )
+            .unwrap();
+        let requested = route_test_config("jump.example.com", "192.168.1.10");
+        assert_eq!(
+            reusable_routed_saved_node_for_config(&router, &requested, "saved-a"),
+            Some(expansion.target_node_id.clone())
+        );
+
+        // A different jump host is a different route, not a second terminal.
+        let other_route = route_test_config("other-jump.example.com", "192.168.1.10");
+        assert_eq!(
+            reusable_routed_saved_node_for_config(&router, &other_route, "saved-a"),
+            None
+        );
+
+        // A changed hop policy needs that hop reconnected, so the tree is stale.
+        let mut changed_hops = requested.clone();
+        changed_hops.proxy_chain.as_mut().unwrap()[0]
+            .ssh_algorithms
+            .mac = vec!["hmac-sha1".to_string()];
+        assert_eq!(
+            reusable_routed_saved_node_for_config(&router, &changed_hops, "saved-a"),
+            None
+        );
+
+        // Another saved profile must not borrow a tree it never opened.
+        assert_eq!(
+            reusable_routed_saved_node_for_config(&router, &requested, "saved-b"),
+            None
+        );
+    }
+
+    fn route_test_config(jump_host: &str, target_host: &str) -> SshConfig {
+        SshConfig {
+            proxy_chain: Some(vec![ProxyHopConfig {
+                totp: None,
+                host: jump_host.to_string(),
+                port: 22,
+                username: "ops".to_string(),
+                auth: AuthMethod::password("pw"),
+                agent_forwarding: false,
+                identity_agent: None,
+                agent_forwarding_socket: None,
+                legacy_ssh_compatibility: false,
+                ssh_algorithms: oxideterm_connections::SshAlgorithmPreferences::default(),
+                strict_host_key_checking: true,
+                trust_host_key: None,
+                expected_host_key_fingerprint: None,
+            }]),
+            ..SshConfig::password(target_host, 22, "root", "pw")
+        }
     }
 
     #[test]
