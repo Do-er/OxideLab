@@ -23,6 +23,14 @@ const ACTIVE_SESSION_TERMINAL_ACTIVE_BG_ALPHA: u32 = 0x24;
 // sticky-bottom behavior stay browser-like.
 const EMBEDDED_SFTP_MIN_SESSION_FRACTION: f32 = 0.2;
 const EMBEDDED_SFTP_MAX_SESSION_FRACTION: f32 = 0.75;
+// Releasing the drawer seam with the requested width at or below this means the
+// gesture was "put it away", not "make it as narrow as allowed". It is always
+// well under the drawer's own floor (280px at the narrowest window), so holding
+// at the floor stays a resize and only a deliberate extra push collapses.
+const CONTEXT_SIDEBAR_COLLAPSE_WIDTH: f32 = 100.0;
+// The drawer must stay legible while the gesture is still reversible, so the
+// pending collapse dims it rather than shrinking it past its own floor.
+const CONTEXT_SIDEBAR_COLLAPSE_PENDING_OPACITY: f32 = 0.55;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum SidebarSection {

@@ -688,6 +688,8 @@ impl WorkspaceApp {
                 },
             ),
             context_sidebar_pinned: false,
+            context_sidebar_pending_collapse: false,
+            context_sidebar_dragged_past_minimum: false,
             main_window_pinned: false,
             context_sidebar_activity_hover_panel: None,
             context_sidebar_activity_bar_hovered: false,

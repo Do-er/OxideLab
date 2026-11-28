@@ -36,6 +36,23 @@ pub(in crate::workspace) fn clamp_responsive_sidebar_width(
     width.clamp(bounds.min, bounds.max)
 }
 
+pub(in crate::workspace) fn context_sidebar_collapse_pending(raw_width: f32) -> bool {
+    // Compare the requested width, not the clamped one: once the drawer sits at
+    // its floor every further pointer move looks identical, so only the raw
+    // request can tell "held at the minimum" from "dragged far past it".
+    raw_width <= CONTEXT_SIDEBAR_COLLAPSE_WIDTH
+}
+
+fn context_sidebar_dragged_past_minimum(
+    raw_width: f32,
+    bounds: ResponsiveSidebarWidthBounds,
+) -> bool {
+    // The clamp hides the whole stretch between the floor and the collapse
+    // target, so the drawer dims as soon as the pointer crosses the floor and
+    // the user can tell the extra travel is doing something.
+    raw_width < bounds.min
+}
+
 fn should_collapse_context_sidebar_panel(
     sidebar_visible: bool,
     active_panel: ContextSidebarPanel,
@@ -685,21 +702,34 @@ impl WorkspaceApp {
         viewport_width: f32,
         cx: &mut Context<Self>,
     ) -> bool {
-        let next_width = clamp_responsive_sidebar_width(
-            width,
+        let bounds = responsive_sidebar_width_bounds(
             viewport_width,
             AI_SIDEBAR_ABSOLUTE_MIN_WIDTH,
             AI_SIDEBAR_ABSOLUTE_MAX_WIDTH,
         );
-        if (next_width - self.ai_entity.read(cx).chat_ui().sidebar_width).abs() < f32::EPSILON {
+        // Keep the unclamped request so the release can tell "held at the
+        // narrowest allowed width" from "dragged far past it".
+        let pending_collapse = context_sidebar_collapse_pending(width);
+        let past_minimum = context_sidebar_dragged_past_minimum(width, bounds);
+        let pending_changed = self.context_sidebar_pending_collapse != pending_collapse
+            || self.context_sidebar_dragged_past_minimum != past_minimum;
+        self.context_sidebar_pending_collapse = pending_collapse;
+        self.context_sidebar_dragged_past_minimum = past_minimum;
+        let next_width = width.clamp(bounds.min, bounds.max);
+        let width_changed =
+            (next_width - self.ai_entity.read(cx).chat_ui().sidebar_width).abs() >= f32::EPSILON;
+        if !width_changed && !pending_changed {
+            // Same repaint contract as the main sidebar: pointer capture may keep
+            // sending moves after the width is clamped at a boundary, so only a
+            // width change or a collapse-threshold crossing repaints.
             return false;
         }
-        // Same repaint contract as the main sidebar: pointer capture may keep
-        // sending moves after the width is clamped at a boundary.
-        self.ai_entity.update(cx, |ai, _cx| {
-            ai.set_chat_sidebar_width(next_width);
-        });
-        self.context_sidebar_motion.settle(next_width);
+        if width_changed {
+            self.ai_entity.update(cx, |ai, _cx| {
+                ai.set_chat_sidebar_width(next_width);
+            });
+            self.context_sidebar_motion.settle(next_width);
+        }
         cx.notify();
         true
     }
@@ -713,6 +743,10 @@ impl WorkspaceApp {
         let was_resizing = self.ai_entity.read(cx).chat_ui().sidebar_resizing;
         self.context_sidebar_motion_generation =
             self.context_sidebar_motion_generation.wrapping_add(1);
+        // A new gesture starts from the drawer's current, legal width, so it can
+        // never inherit an unspent collapse from the previous drag.
+        self.context_sidebar_pending_collapse = false;
+        self.context_sidebar_dragged_past_minimum = false;
         self.ai_entity.update(cx, |ai, _cx| {
             ai.set_chat_sidebar_resizing(true);
         });
@@ -756,13 +790,24 @@ impl WorkspaceApp {
 
     pub(in crate::workspace) fn finish_ai_sidebar_resize(&mut self, cx: &mut Context<Self>) {
         if self.ai_entity.read(cx).chat_ui().sidebar_resizing {
+            let collapse = self.context_sidebar_pending_collapse;
+            self.context_sidebar_pending_collapse = false;
+            self.context_sidebar_dragged_past_minimum = false;
             let sidebar_width = self
                 .ai_entity
                 .update(cx, |ai, _cx| ai.finish_chat_sidebar_resize());
+            // Persist the legal width even when the gesture ends in a collapse, so
+            // reopening the drawer returns to the width the user last chose.
             self.settings_store
                 .settings_mut()
                 .sidebar_ui
                 .ai_sidebar_width = sidebar_width.round() as i64;
+            if collapse {
+                // Collapsing owns its own settings write and repaint, which now
+                // also carries the width recorded above.
+                self.collapse_context_sidebar(cx);
+                return;
+            }
             self.persist_sidebar_settings_store(cx);
             cx.notify();
         }
@@ -840,12 +885,11 @@ pub(in crate::workspace) fn ai_sidebar_width_from_cursor_value(
     // The context sidebar ends at the right activity rail, so dragging left must
     // increase width and dragging right must decrease width. Keep this math in
     // a pure helper so regressions do not require constructing a GPUI Window.
-    clamp_responsive_sidebar_width(
-        viewport_width - activity_bar_width - cursor_x,
-        viewport_width,
-        AI_SIDEBAR_ABSOLUTE_MIN_WIDTH,
-        AI_SIDEBAR_ABSOLUTE_MAX_WIDTH,
-    )
+    //
+    // The result stays unclamped: the resize owner compares it against the
+    // collapse target, and clamping here would erase every request below the
+    // drawer's minimum before that comparison could see it.
+    viewport_width - activity_bar_width - cursor_x
 }
 
 #[cfg(test)]
@@ -1014,6 +1058,8 @@ mod tests {
 
     #[test]
     fn context_sidebar_resize_excludes_the_fixed_right_rail() {
+        // Requests stay raw so the resize owner can still see values below the
+        // drawer's minimum; clamping belongs to set_ai_sidebar_width alone.
         assert_eq!(
             ai_sidebar_width_from_cursor_value(852.0, 1_200.0, 48.0),
             300.0
@@ -1022,5 +1068,63 @@ mod tests {
             ai_sidebar_width_from_cursor_value(752.0, 1_200.0, 48.0),
             400.0
         );
+        assert_eq!(
+            ai_sidebar_width_from_cursor_value(1_150.0, 1_200.0, 48.0),
+            2.0
+        );
+    }
+
+    #[test]
+    fn context_sidebar_collapse_requires_dragging_below_the_absolute_floor() {
+        // Holding the seam at the 280px floor is still a resize on every window
+        // size, because the requested width never reaches the collapse target.
+        assert!(!context_sidebar_collapse_pending(280.0));
+        assert!(!context_sidebar_collapse_pending(
+            AI_SIDEBAR_ABSOLUTE_MIN_WIDTH + 40.0
+        ));
+        // Dragging to 100px and beyond is the "put it away" gesture.
+        assert!(context_sidebar_collapse_pending(CONTEXT_SIDEBAR_COLLAPSE_WIDTH));
+        assert!(context_sidebar_collapse_pending(CONTEXT_SIDEBAR_COLLAPSE_WIDTH - 1.0));
+        assert!(context_sidebar_collapse_pending(0.0));
+
+        // A wide window raises the clamp floor, but the collapse target stays
+        // absolute, so the requested width remains the only signal that matters.
+        let wide_viewport = responsive_sidebar_width_bounds(
+            2_560.0,
+            AI_SIDEBAR_ABSOLUTE_MIN_WIDTH,
+            AI_SIDEBAR_ABSOLUTE_MAX_WIDTH,
+        );
+        assert!(wide_viewport.min > AI_SIDEBAR_ABSOLUTE_MIN_WIDTH);
+        assert!(!context_sidebar_collapse_pending(wide_viewport.min));
+        assert!(context_sidebar_collapse_pending(CONTEXT_SIDEBAR_COLLAPSE_WIDTH));
+        assert_eq!(
+            clamp_responsive_sidebar_width(
+                CONTEXT_SIDEBAR_COLLAPSE_WIDTH,
+                2_560.0,
+                AI_SIDEBAR_ABSOLUTE_MIN_WIDTH,
+                AI_SIDEBAR_ABSOLUTE_MAX_WIDTH
+            ),
+            wide_viewport.min
+        );
+
+        // The dimmed "about to collapse" body starts at the clamp floor, not at
+        // the collapse target: otherwise the stretch between them would show
+        // neither width change nor feedback.
+        assert!(!context_sidebar_dragged_past_minimum(
+            wide_viewport.min,
+            wide_viewport
+        ));
+        assert!(context_sidebar_dragged_past_minimum(
+            wide_viewport.min - 1.0,
+            wide_viewport
+        ));
+        let narrow_viewport = responsive_sidebar_width_bounds(
+            1_200.0,
+            AI_SIDEBAR_ABSOLUTE_MIN_WIDTH,
+            AI_SIDEBAR_ABSOLUTE_MAX_WIDTH,
+        );
+        assert_eq!(narrow_viewport.min, AI_SIDEBAR_ABSOLUTE_MIN_WIDTH);
+        assert!(!context_sidebar_dragged_past_minimum(280.0, narrow_viewport));
+        assert!(context_sidebar_dragged_past_minimum(279.0, narrow_viewport));
     }
 }

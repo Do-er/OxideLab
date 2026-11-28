@@ -52,6 +52,11 @@ impl WorkspaceApp {
             .flex_none()
             .w(px(expanded_width))
             .h_full()
+            // Past the minimum the width stops changing, so the dimmed body is
+            // what tells the user the extra travel is heading somewhere.
+            .when(self.context_sidebar_dragged_past_minimum, |content| {
+                content.opacity(CONTEXT_SIDEBAR_COLLAPSE_PENDING_OPACITY)
+            })
             .child(self.render_context_right_sidebar_frame(window, cx));
         self.context_sidebar_motion.animate(
             &self.tokens,

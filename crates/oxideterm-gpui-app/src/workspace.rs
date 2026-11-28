@@ -897,6 +897,13 @@ pub(crate) struct WorkspaceApp {
     context_sidebar_motion_generation: u64,
     context_sidebar_motion: oxideterm_gpui_ui::motion::SidebarMotion,
     context_sidebar_pinned: bool,
+    // Set while a drawer resize has been dragged far enough past the minimum
+    // width that releasing should collapse it; reset on every new gesture.
+    context_sidebar_pending_collapse: bool,
+    // Set while the drag is past the drawer's minimum width, where the clamp
+    // stops the width from shrinking and only the dimmed body can show that the
+    // pointer is still travelling toward the collapse target.
+    context_sidebar_dragged_past_minimum: bool,
     main_window_pinned: bool,
     context_sidebar_activity_hover_panel: Option<ContextSidebarPanel>,
     context_sidebar_activity_bar_hovered: bool,
