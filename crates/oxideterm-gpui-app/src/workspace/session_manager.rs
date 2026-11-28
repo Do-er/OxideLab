@@ -88,6 +88,10 @@ const MANAGER_DRAG_ROOT_BG_ALPHA: u32 = 0x0d;
 const MANAGER_DRAG_GROUP_BG_ALPHA: u32 = 0x16;
 const MANAGER_GROUP_MANAGER_INDENT: f32 = 20.0;
 const MANAGER_TREE_INDENT: f32 = 22.0;
+// A 26px-tall pill spends 38px on icon, gap and side padding, so this floor
+// keeps about 80px of name text before the chip starts reading as a square.
+// The 280px drawer still fits it out to six levels of tree indent.
+const MANAGER_TREE_CAPSULE_MIN_WIDTH: f32 = 120.0;
 const MANAGER_SELECTION_COLUMN_WIDTH: f32 = 16.0;
 const MANAGER_LIST_LAST_USED_WIDTH: f32 = 96.0;
 const MANAGER_ROW_ACTIONS_WIDTH: f32 = 76.0; // Three compact actions and their two gaps.

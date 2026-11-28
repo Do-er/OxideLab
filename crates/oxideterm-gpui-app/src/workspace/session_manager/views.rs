@@ -1696,6 +1696,7 @@ impl WorkspaceApp {
             .flex()
             .items_center()
             .gap(px(6.0))
+            .min_w(px(MANAGER_TREE_CAPSULE_MIN_WIDTH))
             .h(px(26.0))
             .px(px(8.0))
             .rounded(px(self.tokens.radii.md))
