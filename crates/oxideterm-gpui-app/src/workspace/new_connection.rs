@@ -11,6 +11,7 @@ mod ssh_flow;
 
 pub(super) use entity::{
     ConnectionFlowEntity, ConnectionFlowEvent, NativeProxyConnectRun, ProxyConnectPreflightContext,
+    QueuedProxyConnectBarEntry,
 };
 pub(super) use form_entity::ConnectionFormState;
 pub(super) use form_state::{

@@ -139,7 +139,13 @@
         "ssh_handshake": "SSH-Handshake"
       },
       "cancel_all": "Alle abbrechen",
-      "target_unknown": "Ziel"
+      "target_unknown": "Ziel",
+      "errors": {
+        "timed_out": "SSH-Verbindungszeitüberschreitung",
+        "connection_failed": "SSH-Verbindung fehlgeschlagen: {{reason}}",
+        "auth_failed": "SSH-Authentifizierung fehlgeschlagen: {{reason}}",
+        "dns_failed": "DNS-Auflösung fehlgeschlagen: {{detail}}"
+      }
     }
   }
 }

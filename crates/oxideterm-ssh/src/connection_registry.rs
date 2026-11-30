@@ -1292,7 +1292,6 @@ impl SshConnectionRegistry {
                     | ConnectionState::Idle
                     | ConnectionState::Connecting
                     | ConnectionState::Reconnecting
-                    | ConnectionState::LinkDown
             ) {
                 continue;
             }
@@ -1338,7 +1337,9 @@ impl SshConnectionRegistry {
                 handle.clear_physical().await;
             }
         }
-        if let Some(emitter) = self.node_event_emitter.read().clone() {
+        if !changed.is_empty()
+            && let Some(emitter) = self.node_event_emitter.read().clone()
+        {
             let _ = emitter.emit_state_from_connection(
                 root_connection_id,
                 &ConnectionState::LinkDown,

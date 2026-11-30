@@ -70,6 +70,82 @@
       "connection_failed": "连接失败",
       "no_connection_id": "重连后未分配连接 ID。"
     },
-    "failedFetchStats": "获取统计信息失败"
+    "failedFetchStats": "获取统计信息失败",
+    "toast": {
+      "proxy_chain_established": "代理链连接已建立",
+      "proxy_chain_invalid": "代理链无效",
+      "proxy_hop_kbi_unsupported": "该跳板机暂不支持 keyboard-interactive/2FA",
+      "proxy_hop_auth_unsupported": "该跳板机使用了不支持的认证类型",
+      "proxy_chain_desc": "链路深度 {{depth}}。拓扑已同步。"
+    },
+    "errors": {
+      "chain_busy_title": "操作正在进行",
+      "chain_busy_desc": "另一条连接链正在执行，请稍候。",
+      "node_connecting_title": "正在连接",
+      "node_connecting_desc": "该节点已经在连接中。",
+      "chain_failed_title": "连接失败",
+      "chain_failed_desc": "在节点 {{position}}/{{total}} 失败：{{error}}",
+      "generic_title": "连接错误"
+    },
+    "reconnect": {
+      "starting": "{{name}} 正在恢复连接...",
+      "ssh_restored": "SSH 连接已恢复",
+      "completed": "连接已恢复，{{count}} 个服务已重建",
+      "failed": "连接恢复失败: {{error}}",
+      "cancelled": "已取消重连",
+      "recovered": "连接已恢复 - 会话完整保留"
+    },
+    "trace": {
+      "connecting": "正在连接 {{label}}",
+      "reconnecting": "正在重连 {{label}}",
+      "connecting_chain": "正在连接 {{current}}/{{total}}: {{label}}",
+      "reconnecting_chain": "正在重连 {{current}}/{{total}}: {{label}}",
+      "failed": "连接失败：{{label}}",
+      "connected": "已连接 · {{elapsed}}",
+      "cancel_all": "全部取消",
+      "target_unknown": "目标",
+      "diagnostics": {
+        "kind": {
+          "key_exchange": "密钥交换",
+          "host_key": "主机密钥",
+          "cipher": "加密算法",
+          "mac": "MAC",
+          "compression": "压缩"
+        },
+        "summary": {
+          "key_exchange": "服务器只提供当前安全策略未启用的密钥交换算法。",
+          "host_key": "服务器主机密钥算法与当前安全策略不匹配。",
+          "host_key_ssh_rsa": "服务器只支持 ssh-rsa 主机密钥，而该算法默认已禁用。",
+          "cipher": "服务器加密算法列表与当前客户端策略没有交集。",
+          "cipher_legacy": "服务器只提供 CBC 或 3DES 等旧版加密算法。请升级服务端，或显式启用旧版兼容模式。",
+          "mac": "服务器 MAC 列表与当前客户端策略没有交集。请升级服务端，或启用兼容的 MAC 策略。",
+          "compression": "服务器压缩模式与客户端策略没有交集。"
+        },
+        "client_offered": "客户端提供：{{algorithms}}",
+        "server_offered": "服务端提供：{{algorithms}}",
+        "missing_match": "缺少交集：{{reason}}",
+        "no_common": "没有共同的{{kind}}算法"
+      },
+      "stage": {
+        "queued": "已排队",
+        "preparing": "准备连接",
+        "opening_transport": "打开传输通道",
+        "ssh_handshake": "SSH 握手",
+        "host_key": "检查主机密钥",
+        "authentication": "正在认证",
+        "kerberos_credentials": "正在检查 Kerberos 凭据",
+        "gssapi_exchange": "正在交换 GSSAPI 令牌",
+        "fallback_authentication": "正在尝试后备认证",
+        "pty": "分配 PTY",
+        "shell_ready": "启动 Shell",
+        "ready": "就绪"
+      },
+      "errors": {
+        "timed_out": "SSH 连接超时",
+        "connection_failed": "SSH 连接失败：{{reason}}",
+        "auth_failed": "SSH 认证失败：{{reason}}",
+        "dns_failed": "DNS 解析失败：{{detail}}"
+      }
+    }
   }
 }

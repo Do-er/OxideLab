@@ -139,7 +139,13 @@
         "ssh_handshake": "Négociation SSH"
       },
       "cancel_all": "Tout annuler",
-      "target_unknown": "cible"
+      "target_unknown": "cible",
+      "errors": {
+        "timed_out": "Délai d'attente de la connexion SSH dépassé",
+        "connection_failed": "Échec de la connexion SSH : {{reason}}",
+        "auth_failed": "Échec de l'authentification SSH : {{reason}}",
+        "dns_failed": "Échec de la résolution DNS : {{detail}}"
+      }
     }
   }
 }

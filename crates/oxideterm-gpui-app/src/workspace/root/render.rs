@@ -1161,7 +1161,7 @@ impl WorkspaceApp {
                 root.child(background)
             })
             .when(titlebar_visible, |root| {
-                root.child(self.render_title_bar(window, cx))
+                root.child(self.render_title_bar(show_connection_cards, window, cx))
             })
             .child(
                 div()
@@ -1179,10 +1179,12 @@ impl WorkspaceApp {
                             .when(!zen_mode, |main| {
                                 main.child(self.render_tab_bar(window, cx))
                             })
-                            .when_some(
-                                self.render_connection_status_bar(show_connection_cards, cx),
-                                |main, bar| main.child(bar),
-                            )
+                            .when(!titlebar_visible, |main| {
+                                main.when_some(
+                                    self.render_connection_status_bar(show_connection_cards, cx),
+                                    |main, bar| main.child(bar),
+                                )
+                            })
                             .child(
                                 div().flex_1().relative().overflow_hidden().child(
                                     div()
@@ -1249,6 +1251,15 @@ impl WorkspaceApp {
             .when_some(self.render_tab_cleanup_menu(window, cx), |root, menu| {
                 root.child(menu)
             })
+            .when_some(
+                self.render_connection_status_popover(
+                    titlebar_visible,
+                    show_connection_cards,
+                    window,
+                    cx,
+                ),
+                |root, popover| root.child(popover),
+            )
             .when_some(self.render_context_tools_menu(window, cx), |root, menu| {
                 root.child(menu)
             })
@@ -1960,6 +1971,22 @@ impl WorkspaceApp {
         });
     }
 
+    fn connection_action_pill(tokens: &ThemeTokens, label: String) -> gpui::Div {
+        oxideterm_gpui_ui::button::button_with(
+            tokens,
+            label,
+            oxideterm_gpui_ui::button::ButtonOptions {
+                variant: oxideterm_gpui_ui::button::ButtonVariant::Outline,
+                size: oxideterm_gpui_ui::button::ButtonSize::Sm,
+                ..Default::default()
+            },
+        )
+        .h(px(20.0))
+        .px(px(8.0))
+        .rounded_full()
+        .text_xs()
+    }
+
     fn render_connection_status_bar_actions(
         &self,
         entry: &overlay::ConnectionTraceBarEntry,
@@ -1971,29 +1998,19 @@ impl WorkspaceApp {
         match entry.status {
             ConnectionTraceStatus::Running => {
                 let cancel_label = self.i18n.t("common.actions.cancel");
-                oxideterm_gpui_ui::button::button_with(
-                    tokens,
-                    cancel_label,
-                    oxideterm_gpui_ui::button::ButtonOptions {
-                        variant: oxideterm_gpui_ui::button::ButtonVariant::Ghost,
-                        size: oxideterm_gpui_ui::button::ButtonSize::Sm,
-                        ..Default::default()
-                    },
-                )
-                .h(px(22.0))
-                .px(px(8.0))
-                .text_xs()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _event, _window, cx| {
-                        this.cancel_connection_from_status_bar(&node_id, &attempt_id, cx);
-                        cx.stop_propagation();
-                    }),
-                )
-                .into_any_element()
+                Self::connection_action_pill(tokens, cancel_label)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _event, _window, cx| {
+                            this.cancel_connection_from_status_bar(&node_id, &attempt_id, cx);
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .into_any_element()
             }
             ConnectionTraceStatus::Failed => {
                 let retry_label = self.i18n.t("common.actions.retry");
+                let close_label = self.i18n.t("window_controls.close");
                 let retry_node_id = node_id;
                 let retry_attempt_id = attempt_id.clone();
                 let close_attempt_id = attempt_id;
@@ -2003,19 +2020,7 @@ impl WorkspaceApp {
                     .items_center()
                     .gap(px(4.0))
                     .child(
-                        oxideterm_gpui_ui::button::button_with(
-                            tokens,
-                            retry_label,
-                            oxideterm_gpui_ui::button::ButtonOptions {
-                                variant: oxideterm_gpui_ui::button::ButtonVariant::Outline,
-                                size: oxideterm_gpui_ui::button::ButtonSize::Sm,
-                                ..Default::default()
-                            },
-                        )
-                        .h(px(22.0))
-                        .px(px(8.0))
-                        .text_xs()
-                        .on_mouse_down(
+                        Self::connection_action_pill(tokens, retry_label).on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _event, _window, cx| {
                                 this.retry_connection_from_status_bar(
@@ -2028,7 +2033,7 @@ impl WorkspaceApp {
                         ),
                     )
                     .child(
-                        oxideterm_gpui_ui::toast::toast_close(tokens)
+                        Self::connection_action_pill(tokens, close_label)
                             .debug_selector(|| "connection-card-close".to_string())
                             .on_mouse_down(
                                 MouseButton::Left,
@@ -2044,6 +2049,422 @@ impl WorkspaceApp {
                 div().into_any_element()
             }
         }
+    }
+
+    fn connection_entry_summary_text(entry: &overlay::ConnectionTraceBarEntry) -> String {
+        match entry.status {
+            ConnectionTraceStatus::Failed => match entry.detail.as_deref() {
+                Some(detail) if !detail.is_empty() => format!("{} · {}", entry.title, detail),
+                _ => entry.title.clone(),
+            },
+            _ => format!("{} · {}", entry.title, entry.status_text),
+        }
+    }
+
+    fn connection_dot_color(tokens: &ThemeTokens, status: ConnectionTraceStatus) -> u32 {
+        match status {
+            ConnectionTraceStatus::Running => tokens.ui.accent,
+            ConnectionTraceStatus::Ready => tokens.ui.success,
+            ConnectionTraceStatus::Failed => tokens.ui.error,
+            ConnectionTraceStatus::Cancelled => tokens.ui.text_muted,
+        }
+    }
+
+    fn render_connection_queue_rows(
+        &self,
+        entries: &[overlay::ConnectionTraceBarEntry],
+        queued_entries: &[crate::workspace::new_connection::QueuedProxyConnectBarEntry],
+        cancellable_total: usize,
+        running_targets: Vec<(NodeId, String)>,
+        wrap_failed_text: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let tokens = &self.tokens;
+        let mut queue_rows = entries
+            .iter()
+            .map(|entry| {
+                let entry_dot_color = Self::connection_dot_color(tokens, entry.status);
+                let entry_text = Self::connection_entry_summary_text(entry);
+                let text_el = div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_xs()
+                    .text_color(rgb(if entry.status == ConnectionTraceStatus::Failed {
+                        tokens.ui.text
+                    } else {
+                        tokens.ui.text_muted
+                    }));
+                let text_el = if wrap_failed_text && entry.status == ConnectionTraceStatus::Failed {
+                    text_el.child(entry_text)
+                } else {
+                    text_el.truncate().child(entry_text)
+                };
+                div()
+                    .w_full()
+                    .min_h(px(28.0))
+                    .py(px(4.0))
+                    .px(px(12.0))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(10.0))
+                    .border_b_1()
+                    .border_color(self.workspace_divider_color(tokens.ui.border, 0x80))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .w(px(5.0))
+                                    .h(px(5.0))
+                                    .rounded_full()
+                                    .bg(rgb(entry_dot_color)),
+                            )
+                            .child(text_el),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8.0))
+                            .when_some(entry.progress, |row, value| {
+                                row.child(div().w(px(72.0)).flex_none().child(
+                                    oxideterm_gpui_ui::progress::progress(
+                                        tokens,
+                                        Some(value),
+                                        false,
+                                    ),
+                                ))
+                            })
+                            .child(self.render_connection_status_bar_actions(entry, cx)),
+                    )
+            })
+            .collect::<Vec<_>>();
+        let queued_stage = self.i18n.t("connections.trace.stage.queued");
+        let cancel_label = self.i18n.t("common.actions.cancel");
+        for queued in queued_entries {
+            let queue_id = queued.queue_id;
+            let title = self
+                .i18n
+                .t("connections.trace.connecting")
+                .replace("{{label}}", &queued.title);
+            queue_rows.push(
+                div()
+                    .w_full()
+                    .h(px(28.0))
+                    .px(px(12.0))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(10.0))
+                    .border_b_1()
+                    .border_color(self.workspace_divider_color(tokens.ui.border, 0x80))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .w(px(5.0))
+                                    .h(px(5.0))
+                                    .rounded_full()
+                                    .bg(rgb(tokens.ui.text_muted)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_xs()
+                                    .text_color(rgb(tokens.ui.text_muted))
+                                    .truncate()
+                                    .child(format!("{title} · {queued_stage}")),
+                            ),
+                    )
+                    .child(
+                        Self::connection_action_pill(tokens, cancel_label.clone()).on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _event, _window, cx| {
+                                this.cancel_queued_proxy_connect_from_status_bar(queue_id, cx);
+                                cx.stop_propagation();
+                            }),
+                        ),
+                    ),
+            );
+        }
+        let mut list = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .bg(self.workspace_chrome_background(tokens.ui.bg_panel))
+            .children(queue_rows);
+        if cancellable_total > 1 {
+            let cancel_all_label = self.i18n.t("connections.trace.cancel_all");
+            list = list.child(
+                div()
+                    .w_full()
+                    .h(px(28.0))
+                    .px(px(12.0))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_end()
+                    .border_b_1()
+                    .border_color(self.workspace_divider_color(tokens.ui.border, 0xff))
+                    .child(
+                        oxideterm_gpui_ui::button::button_with(
+                            tokens,
+                            cancel_all_label,
+                            oxideterm_gpui_ui::button::ButtonOptions {
+                                variant: oxideterm_gpui_ui::button::ButtonVariant::Ghost,
+                                size: oxideterm_gpui_ui::button::ButtonSize::Sm,
+                                ..Default::default()
+                            },
+                        )
+                        .h(px(20.0))
+                        .px(px(8.0))
+                        .text_xs()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _event, _window, cx| {
+                                this.cancel_all_connections_from_status_bar(
+                                    running_targets.clone(),
+                                    cx,
+                                );
+                                cx.stop_propagation();
+                            }),
+                        ),
+                    ),
+            );
+        }
+        list.into_any_element()
+    }
+
+    pub(in crate::workspace) fn render_titlebar_connection_status(
+        &self,
+        show_connection_cards: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !show_connection_cards {
+            return None;
+        }
+        let entries = self.overlay.read(cx).connection_trace_bar_entries(&self.i18n);
+        let queued_entries = self.connection_flow.read(cx).queued_proxy_connect_entries();
+        let total_count = entries.len() + queued_entries.len();
+        if total_count == 0 {
+            return None;
+        }
+        let tokens = &self.tokens;
+        let (dot_color, summary_text, primary_progress, primary_actions) =
+            if let Some(primary) = entries.first() {
+                (
+                    Self::connection_dot_color(tokens, primary.status),
+                    Self::connection_entry_summary_text(primary),
+                    primary.progress,
+                    self.render_connection_status_bar_actions(primary, cx),
+                )
+            } else {
+                let queued = &queued_entries[0];
+                let queue_id = queued.queue_id;
+                let title = self
+                    .i18n
+                    .t("connections.trace.connecting")
+                    .replace("{{label}}", &queued.title);
+                let stage = self.i18n.t("connections.trace.stage.queued");
+                let cancel_label = self.i18n.t("common.actions.cancel");
+                let cancel_btn = Self::connection_action_pill(tokens, cancel_label)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _event, _window, cx| {
+                            this.cancel_queued_proxy_connect_from_status_bar(queue_id, cx);
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .into_any_element();
+                (
+                    tokens.ui.accent,
+                    format!("{title} · {stage}"),
+                    None,
+                    cancel_btn,
+                )
+            };
+
+        let extra_count = total_count.saturating_sub(1);
+        let popover_open = self.connection_queue_expanded;
+        let status_group = oxideterm_gpui_ui::surface::semantic_surface(
+            tokens,
+            oxideterm_gpui_ui::surface::SurfaceOptions::new(
+                oxideterm_gpui_ui::surface::SurfaceKind::InsetGroup,
+            )
+            .padding(oxideterm_gpui_ui::surface::SurfacePadding::None)
+            .has_background_image(self.window_background_preferences().is_some()),
+        )
+        .id("titlebar-connection-status-group")
+        .h(px(self.tokens.metrics.titlebar_height - 6.0))
+        .min_w_0()
+        .px(px(8.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(6.0))
+        .cursor_pointer()
+        // Intercept mouse-down so clicking the status group toggles details
+        // instead of initiating a window drag on the titlebar.
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _event, _window, cx| {
+                this.connection_queue_expanded = !this.connection_queue_expanded;
+                cx.notify();
+                cx.stop_propagation();
+            }),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(6.0))
+                .h(px(6.0))
+                .rounded_full()
+                .bg(rgb(dot_color)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_xs()
+                .text_color(rgb(tokens.ui.text))
+                .truncate()
+                .child(summary_text),
+        )
+        .when_some(primary_progress, |row, value| {
+            row.child(
+                div()
+                    .w(px(44.0))
+                    .flex_none()
+                    .child(oxideterm_gpui_ui::progress::progress(tokens, Some(value), false)),
+            )
+        })
+        .when(extra_count > 0, |row| {
+            row.child(
+                div()
+                    .flex_none()
+                    .px(px(5.0))
+                    .h(px(18.0))
+                    .rounded_full()
+                    .bg(rgb(if popover_open {
+                        tokens.ui.bg_active
+                    } else {
+                        tokens.ui.bg_hover
+                    }))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_xs()
+                    .text_color(rgb(tokens.ui.text_muted))
+                    .child(format!("+{extra_count}")),
+            )
+        })
+        .child(primary_actions);
+
+        Some(status_group.into_any_element())
+    }
+
+    pub(in crate::workspace) fn render_connection_status_popover(
+        &mut self,
+        titlebar_visible: bool,
+        show_connection_cards: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !titlebar_visible || !show_connection_cards || !self.connection_queue_expanded {
+            return None;
+        }
+        let entries = self.overlay.read(cx).connection_trace_bar_entries(&self.i18n);
+        let queued_entries = self.connection_flow.read(cx).queued_proxy_connect_entries();
+        if entries.is_empty() && queued_entries.is_empty() {
+            self.connection_queue_expanded = false;
+            return None;
+        }
+        let running_targets = entries
+            .iter()
+            .filter(|entry| entry.status == ConnectionTraceStatus::Running)
+            .map(|entry| (entry.node_id.clone(), entry.attempt_id.clone()))
+            .collect::<Vec<_>>();
+        let cancellable_total = running_targets.len() + queued_entries.len();
+        let list = self.render_connection_queue_rows(
+            &entries,
+            &queued_entries,
+            cancellable_total,
+            running_targets,
+            true,
+            cx,
+        );
+        let panel = oxideterm_gpui_ui::select::select_event_boundary(
+            div()
+                .w_full()
+                .rounded(px(self.tokens.radii.md))
+                .border_1()
+                .border_color(rgb(self.tokens.ui.border))
+                .bg(rgb(self.tokens.ui.bg_elevated))
+                .shadow(oxideterm_gpui_ui::theme_overlay_shadow(&self.tokens))
+                .overflow_hidden()
+                .child(list),
+        );
+        let viewport_width = f32::from(window.viewport_size().width);
+        let left = if cfg!(target_os = "macos") && !window.is_fullscreen() {
+            72.0 + self.tokens.spacing.two
+        } else {
+            self.tokens.spacing.two
+        };
+        let width = (viewport_width - left - 8.0).clamp(240.0, 460.0);
+        let top = (self.window_titlebar_height(window) - 2.0).max(0.0);
+
+        Some(
+            deferred(
+                div()
+                    .id("titlebar-connection-status-popover-backdrop")
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .left_0()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _event, _window, cx| {
+                            this.connection_queue_expanded = false;
+                            cx.notify();
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .id("titlebar-connection-status-popover")
+                            .absolute()
+                            .left(px(left))
+                            .top(px(top))
+                            .w(px(width))
+                            .on_mouse_down(MouseButton::Left, |_event, _window, cx| {
+                                cx.stop_propagation();
+                            })
+                            .child(panel),
+                    ),
+            )
+            .with_priority(oxideterm_gpui_ui::modal::TAURI_TOOLTIP_LAYER_PRIORITY)
+            .into_any_element(),
+        )
     }
 
     fn render_connection_status_bar(
@@ -2062,33 +2483,19 @@ impl WorkspaceApp {
         }
         let tokens = &self.tokens;
 
-        let (dot_color, border_color, summary_text, primary_progress, primary_failed, primary_actions) =
+        let (dot_color, border_color, summary_text, primary_progress, primary_actions) =
             if let Some(primary) = entries.first() {
-                let dot_color = match primary.status {
-                    ConnectionTraceStatus::Running => tokens.ui.accent,
-                    ConnectionTraceStatus::Ready => tokens.ui.success,
-                    ConnectionTraceStatus::Failed => tokens.ui.error,
-                    ConnectionTraceStatus::Cancelled => tokens.ui.text_muted,
-                };
+                let dot_color = Self::connection_dot_color(tokens, primary.status);
                 let border_color = match primary.status {
                     ConnectionTraceStatus::Failed => tokens.ui.error,
                     _ => tokens.ui.border,
                 };
-                let summary_text = match primary.status {
-                    ConnectionTraceStatus::Failed => match primary.detail.as_deref() {
-                        Some(detail) if !detail.is_empty() => {
-                            format!("{} · {}", primary.title, detail)
-                        }
-                        _ => primary.title.clone(),
-                    },
-                    _ => format!("{} · {}", primary.title, primary.status_text),
-                };
+                let summary_text = Self::connection_entry_summary_text(primary);
                 (
                     dot_color,
                     border_color,
                     summary_text,
                     primary.progress,
-                    primary.status == ConnectionTraceStatus::Failed,
                     self.render_connection_status_bar_actions(primary, cx),
                 )
             } else {
@@ -2100,32 +2507,20 @@ impl WorkspaceApp {
                     .replace("{{label}}", &queued.title);
                 let stage = self.i18n.t("connections.trace.stage.queued");
                 let cancel_label = self.i18n.t("common.actions.cancel");
-                let cancel_btn = oxideterm_gpui_ui::button::button_with(
-                    tokens,
-                    cancel_label,
-                    oxideterm_gpui_ui::button::ButtonOptions {
-                        variant: oxideterm_gpui_ui::button::ButtonVariant::Ghost,
-                        size: oxideterm_gpui_ui::button::ButtonSize::Sm,
-                        ..Default::default()
-                    },
-                )
-                .h(px(22.0))
-                .px(px(8.0))
-                .text_xs()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _event, _window, cx| {
-                        this.cancel_queued_proxy_connect_from_status_bar(queue_id, cx);
-                        cx.stop_propagation();
-                    }),
-                )
-                .into_any_element();
+                let cancel_btn = Self::connection_action_pill(tokens, cancel_label)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _event, _window, cx| {
+                            this.cancel_queued_proxy_connect_from_status_bar(queue_id, cx);
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .into_any_element();
                 (
                     tokens.ui.accent,
                     tokens.ui.border,
                     format!("{title} · {stage}"),
                     None,
-                    false,
                     cancel_btn,
                 )
             };
@@ -2172,11 +2567,7 @@ impl WorkspaceApp {
                             .flex_1()
                             .min_w_0()
                             .text_xs()
-                            .text_color(rgb(if primary_failed {
-                                tokens.ui.error
-                            } else {
-                                tokens.ui.text
-                            }))
+                            .text_color(rgb(tokens.ui.text))
                             .truncate()
                             .child(summary_text),
                     ),
@@ -2229,195 +2620,14 @@ impl WorkspaceApp {
 
         let mut container = div().w_full().flex().flex_col().child(bar);
         if queue_expanded {
-            let mut queue_rows = entries
-                .iter()
-                .map(|entry| {
-                    let entry_dot_color = match entry.status {
-                        ConnectionTraceStatus::Running => tokens.ui.accent,
-                        ConnectionTraceStatus::Ready => tokens.ui.success,
-                        ConnectionTraceStatus::Failed => tokens.ui.error,
-                        ConnectionTraceStatus::Cancelled => tokens.ui.text_muted,
-                    };
-                    let entry_text = match entry.status {
-                        ConnectionTraceStatus::Failed => match entry.detail.as_deref() {
-                            Some(detail) if !detail.is_empty() => {
-                                format!("{} · {}", entry.title, detail)
-                            }
-                            _ => entry.title.clone(),
-                        },
-                        _ => format!("{} · {}", entry.title, entry.status_text),
-                    };
-                    div()
-                        .w_full()
-                        .h(px(28.0))
-                        .px(px(12.0))
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(10.0))
-                        .border_b_1()
-                        .border_color(self.workspace_divider_color(tokens.ui.border, 0x80))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap(px(8.0))
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .w(px(5.0))
-                                        .h(px(5.0))
-                                        .rounded_full()
-                                        .bg(rgb(entry_dot_color)),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_xs()
-                                        .text_color(rgb(tokens.ui.text_muted))
-                                        .truncate()
-                                        .child(entry_text),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap(px(8.0))
-                                .when_some(entry.progress, |row, value| {
-                                    row.child(div().w(px(72.0)).flex_none().child(
-                                        oxideterm_gpui_ui::progress::progress(
-                                            tokens,
-                                            Some(value),
-                                            false,
-                                        ),
-                                    ))
-                                })
-                                .child(self.render_connection_status_bar_actions(entry, cx)),
-                        )
-                })
-                .collect::<Vec<_>>();
-            let queued_stage = self.i18n.t("connections.trace.stage.queued");
-            let cancel_label = self.i18n.t("common.actions.cancel");
-            for queued in &queued_entries {
-                let queue_id = queued.queue_id;
-                let title = self
-                    .i18n
-                    .t("connections.trace.connecting")
-                    .replace("{{label}}", &queued.title);
-                queue_rows.push(
-                    div()
-                        .w_full()
-                        .h(px(28.0))
-                        .px(px(12.0))
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(10.0))
-                        .border_b_1()
-                        .border_color(self.workspace_divider_color(tokens.ui.border, 0x80))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap(px(8.0))
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .w(px(5.0))
-                                        .h(px(5.0))
-                                        .rounded_full()
-                                        .bg(rgb(tokens.ui.text_muted)),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_xs()
-                                        .text_color(rgb(tokens.ui.text_muted))
-                                        .truncate()
-                                        .child(format!("{title} · {queued_stage}")),
-                                ),
-                        )
-                        .child(
-                            oxideterm_gpui_ui::button::button_with(
-                                tokens,
-                                cancel_label.clone(),
-                                oxideterm_gpui_ui::button::ButtonOptions {
-                                    variant: oxideterm_gpui_ui::button::ButtonVariant::Ghost,
-                                    size: oxideterm_gpui_ui::button::ButtonSize::Sm,
-                                    ..Default::default()
-                                },
-                            )
-                            .h(px(22.0))
-                            .px(px(8.0))
-                            .text_xs()
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _event, _window, cx| {
-                                    this.cancel_queued_proxy_connect_from_status_bar(queue_id, cx);
-                                    cx.stop_propagation();
-                                }),
-                            ),
-                        ),
-                );
-            }
-            let mut list = div()
-                .w_full()
-                .flex()
-                .flex_col()
-                .bg(self.workspace_chrome_background(tokens.ui.bg_panel))
-                .children(queue_rows);
-            if cancellable_total > 1 {
-                let cancel_all_label = self.i18n.t("connections.trace.cancel_all");
-                list = list.child(
-                    div()
-                        .w_full()
-                        .h(px(28.0))
-                        .px(px(12.0))
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_end()
-                        .border_b_1()
-                        .border_color(self.workspace_divider_color(tokens.ui.border, 0xff))
-                        .child(
-                            oxideterm_gpui_ui::button::button_with(
-                                tokens,
-                                cancel_all_label,
-                                oxideterm_gpui_ui::button::ButtonOptions {
-                                    variant: oxideterm_gpui_ui::button::ButtonVariant::Ghost,
-                                    size: oxideterm_gpui_ui::button::ButtonSize::Sm,
-                                    ..Default::default()
-                                },
-                            )
-                            .h(px(20.0))
-                            .px(px(8.0))
-                            .text_xs()
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, _event, _window, cx| {
-                                    this.cancel_all_connections_from_status_bar(
-                                        running_targets.clone(),
-                                        cx,
-                                    );
-                                    cx.stop_propagation();
-                                }),
-                            ),
-                        ),
-                );
-            }
+            let list = self.render_connection_queue_rows(
+                &entries,
+                &queued_entries,
+                cancellable_total,
+                running_targets,
+                false,
+                cx,
+            );
             container = container.child(list);
         }
 

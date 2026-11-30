@@ -492,6 +492,7 @@ impl WorkspaceApp {
 
     pub(in crate::workspace) fn render_title_bar(
         &self,
+        show_connection_cards: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -540,14 +541,11 @@ impl WorkspaceApp {
         let titlebar_divider_width = 1.0 + action_button_padding * 2.0;
         let side_min_width = left_controls_width.max(
             right_controls_width
-                + action_button_width * 3.0
+                + action_button_width * 4.0
                 + right_feature_entries_width
                 + titlebar_divider_width
                 + background_width,
         );
-        let scope_available_width = f32::from(window.viewport_size().width)
-            - side_min_width * 2.0
-            - self.tokens.spacing.two * 2.0;
         let background_label = self
             .i18n
             .t("sidebar.background_tasks.summary")
@@ -601,6 +599,7 @@ impl WorkspaceApp {
                     .min_w(px(side_min_width))
                     .h_full()
                     .flex()
+                    .items_center()
                     .when(show_native_controls, |side| {
                         side.child(div().w(px(72.0)).h_full().flex_none())
                     })
@@ -614,11 +613,21 @@ impl WorkspaceApp {
                             cx,
                         ))
                     })
-                    // The left side only hosts caption controls and inert drag
-                    // filler now that the page entries moved out of the top bar.
+                    .when_some(
+                        self.render_titlebar_connection_status(show_connection_cards, cx),
+                        |side, status| {
+                            side.child(
+                                div()
+                                    .flex_none()
+                                    .min_w_0()
+                                    .max_w(px(460.0))
+                                    .pl(px(self.tokens.spacing.two))
+                                    .child(status),
+                            )
+                        },
+                    )
                     .child(self.render_window_drag_region("workspace-titlebar-drag-left", cx)),
             )
-            .child(self.render_tab_scope_trigger(window, scope_available_width, cx))
             .child(
                 div()
                     .flex_1()
@@ -685,6 +694,16 @@ impl WorkspaceApp {
                         // title bar into separate bands.
                         .h(px(self.tokens.metrics.titlebar_height / 2.0))
                         .mx(px(action_button_padding)),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .px(px(action_button_padding))
+                            .child(self.render_tab_cleanup_icon_button(
+                                action_button_size,
+                                text_color,
+                                cx,
+                            )),
                     )
                     .child(
                         div()

@@ -222,42 +222,20 @@ impl WorkspaceApp {
         (label, width)
     }
 
-    pub(in crate::workspace) fn render_tab_scope_trigger(
+    pub(in crate::workspace) fn render_tab_cleanup_icon_button(
         &self,
-        window: &Window,
-        available_width: f32,
+        action_button_size: f32,
+        text_color: u32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (label, width) = self.tab_cleanup_trigger_metrics(window, available_width);
+        let label = self.i18n.t("sidebar.tab_scope.clean_tabs");
         let menu_open = self.main_window_tabs.cleanup_menu_open;
-        let hover_bg = rgb(self.tokens.ui.bg_hover);
         let workspace = cx.entity().downgrade();
         div()
             .id("titlebar-tab-scope")
-            .w(px(width))
             .flex_none()
-            .h(px(self.tokens.metrics.titlebar_height - 6.0))
-            .rounded(px(self.tokens.radii.md))
-            .flex()
-            .items_center()
-            .justify_center()
-            .px(px(self.tokens.metrics.ui_control_padding_x * 1.5))
-            .text_size(px(self.tokens.metrics.ui_text_sm))
-            .text_color(rgb(self.tokens.ui.text))
-            .bg(if menu_open {
-                hover_bg
-            } else {
-                rgba(0x00000000)
-            })
             .role(gpui::Role::Button)
             .aria_label(label.clone())
-            .child(
-                div()
-                    .truncate()
-                    .text_align(gpui::TextAlign::Center)
-                    .child(label),
-            )
-            .hover(move |trigger| trigger.bg(hover_bg))
             .on_hover(cx.listener(|this, hovered: &bool, _window, cx| {
                 this.set_tab_cleanup_trigger_hovered(*hovered, cx);
             }))
@@ -266,13 +244,28 @@ impl WorkspaceApp {
                     this.open_tab_cleanup_menu(cx);
                 });
             })
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _window, cx| {
+            .child(self.workspace_tooltip_icon_button(
+                LucideIcon::Trash2,
+                self.tokens.metrics.sidebar_action_icon_size,
+                rgb(text_color),
+                oxideterm_gpui_ui::button::IconButtonOptions {
+                    has_background: menu_open,
+                    background: menu_open.then(|| rgb(self.tokens.ui.bg_hover).into()),
+                    ..oxideterm_gpui_ui::button::IconButtonOptions::opaque_toolbar(
+                        action_button_size,
+                        oxideterm_gpui_ui::button::ButtonRadius::Md,
+                    )
+                },
+                label.clone(),
+                "titlebar-tab-cleanup",
+                true,
+                cx.listener(move |this, _, _window, cx| {
+                    this.clear_workspace_tooltip(&label, cx);
                     this.open_tab_cleanup_menu(cx);
                     cx.stop_propagation();
                 }),
-            )
+                cx.entity(),
+            ))
             .into_any_element()
     }
 
@@ -287,7 +280,29 @@ impl WorkspaceApp {
         }
         let viewport_width = f32::from(window.viewport_size().width);
         let (_, menu_width) = self.tab_cleanup_trigger_metrics(window, viewport_width);
-        let left = ((viewport_width - menu_width) * 0.5).max(8.0);
+        let right_controls_width =
+            if cfg!(any(target_os = "windows", target_os = "linux"))
+                && self.window_titlebar_controls_visible(window)
+            {
+                let button_layout = super::sidebar::client_titlebar_button_layout(cx);
+                let supported = window.window_controls();
+                button_layout
+                    .right
+                    .into_iter()
+                    .flatten()
+                    .filter(|btn| match btn {
+                        gpui::WindowButton::Minimize => supported.minimize,
+                        gpui::WindowButton::Maximize => supported.maximize,
+                        gpui::WindowButton::Close => true,
+                    })
+                    .count() as f32
+                    * 46.0
+            } else {
+                0.0
+            };
+        let action_button_width = (self.tokens.metrics.titlebar_height - 6.0) + self.tokens.spacing.one;
+        let right_offset = right_controls_width + action_button_width * 3.0 + self.tokens.spacing.two;
+        let left = (viewport_width - menu_width - right_offset).max(8.0);
         let top = (self.window_titlebar_height(window) - 4.0).max(0.0);
 
         let mut list = div()

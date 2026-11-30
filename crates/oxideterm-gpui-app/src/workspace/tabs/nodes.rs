@@ -1226,15 +1226,6 @@ impl WorkspaceApp {
             .workspace_runtime
             .read(cx)
             .start_reconnect_job(node_id, node_title, snapshot);
-        self.push_reconnect_notice(
-            self.i18n_with(
-                "connections.reconnect.starting",
-                &[("name", reconnect_job.node_name.clone())],
-            ),
-            None,
-            TerminalNoticeVariant::Default,
-            cx,
-        );
         self.log_reconnect_phase(
             node_id,
             ReconnectPhase::Queued,
@@ -1367,6 +1358,7 @@ impl WorkspaceApp {
                 Some(error.clone()),
             )),
         };
+        let succeeded = result.is_ok();
         if let Some(job) = self.workspace_runtime.read(cx).finish_reconnect_job_state(
             node_id,
             result,
@@ -1390,7 +1382,9 @@ impl WorkspaceApp {
                 } else {
                     self.resolve_connection_notifications_for_node(node_id);
                 }
-                self.push_reconnect_notice(title, detail, variant, cx);
+                if succeeded {
+                    self.push_reconnect_notice(title, detail, variant, cx);
+                }
             }
             self.workspace_runtime.update(cx, |runtime, _cx| {
                 runtime.release_reconnect_pipeline(node_id);

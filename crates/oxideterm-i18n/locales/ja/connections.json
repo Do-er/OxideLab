@@ -139,7 +139,13 @@
         "ssh_handshake": "SSH ハンドシェイク"
       },
       "cancel_all": "すべてキャンセル",
-      "target_unknown": "ターゲット"
+      "target_unknown": "ターゲット",
+      "errors": {
+        "timed_out": "SSH 接続がタイムアウトしました",
+        "connection_failed": "SSH 接続に失敗しました: {{reason}}",
+        "auth_failed": "SSH 認証に失敗しました: {{reason}}",
+        "dns_failed": "DNS 解決に失敗しました: {{detail}}"
+      }
     }
   }
 }

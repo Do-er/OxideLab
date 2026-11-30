@@ -1229,12 +1229,16 @@ impl WorkspaceOverlayEntity {
                 let status_text = connection_trace_status_text(i18n, event);
                 let progress = (event.status == ConnectionTraceStatus::Running)
                     .then_some(event.progress.clamp(0.0, 100.0));
+                let detail = event
+                    .detail
+                    .as_deref()
+                    .map(|raw| localize_connection_trace_detail(i18n, raw));
                 Some(ConnectionTraceBarEntry {
                     attempt_id: attempt_id.clone(),
                     node_id: event.node_id.clone(),
                     title: connection_trace_title(i18n, event),
                     status_text,
-                    detail: event.detail.clone(),
+                    detail,
                     status: event.status,
                     progress,
                     started_at: trace.started_at,
@@ -1653,6 +1657,29 @@ fn connection_trace_bar_rank(status: ConnectionTraceStatus) -> u8 {
     }
 }
 
+fn localize_connection_trace_detail(i18n: &I18n, detail: &str) -> String {
+    let trimmed = detail.trim();
+    if trimmed == "SSH connection timed out" {
+        return i18n.t("connections.trace.errors.timed_out");
+    }
+    if let Some(reason) = trimmed.strip_prefix("SSH connection failed:") {
+        return i18n
+            .t("connections.trace.errors.connection_failed")
+            .replace("{{reason}}", reason.trim());
+    }
+    if let Some(reason) = trimmed.strip_prefix("SSH authentication failed:") {
+        return i18n
+            .t("connections.trace.errors.auth_failed")
+            .replace("{{reason}}", reason.trim());
+    }
+    if let Some(rest) = trimmed.strip_prefix("DNS resolution failed for ") {
+        return i18n
+            .t("connections.trace.errors.dns_failed")
+            .replace("{{detail}}", rest.trim());
+    }
+    detail.to_string()
+}
+
 fn connection_trace_status_text(i18n: &I18n, event: &ConnectionTraceEvent) -> String {
     if event.status == ConnectionTraceStatus::Ready {
         return i18n.t("connections.trace.connected").replace(
@@ -1669,7 +1696,8 @@ fn connection_trace_status_text(i18n: &I18n, event: &ConnectionTraceEvent) -> St
     }
     event
         .detail
-        .clone()
+        .as_deref()
+        .map(|raw| localize_connection_trace_detail(i18n, raw))
         .unwrap_or_else(|| i18n.t(connection_trace_stage_key(event.stage)))
 }
 

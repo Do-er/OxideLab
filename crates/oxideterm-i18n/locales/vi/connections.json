@@ -139,7 +139,13 @@
         "ssh_handshake": "Bắt tay SSH"
       },
       "cancel_all": "Hủy tất cả",
-      "target_unknown": "đích"
+      "target_unknown": "đích",
+      "errors": {
+        "timed_out": "Kết nối SSH đã hết thời gian chờ",
+        "connection_failed": "Kết nối SSH thất bại: {{reason}}",
+        "auth_failed": "Xác thực SSH thất bại: {{reason}}",
+        "dns_failed": "Phân giải DNS thất bại: {{detail}}"
+      }
     }
   }
 }

@@ -139,7 +139,13 @@
         "ssh_handshake": "Handshake SSH"
       },
       "cancel_all": "Cancelar todo",
-      "target_unknown": "destino"
+      "target_unknown": "destino",
+      "errors": {
+        "timed_out": "Tiempo de espera de conexión SSH agotado",
+        "connection_failed": "Error de conexión SSH: {{reason}}",
+        "auth_failed": "Error de autenticación SSH: {{reason}}",
+        "dns_failed": "Error de resolución DNS: {{detail}}"
+      }
     }
   }
 }

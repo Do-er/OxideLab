@@ -139,7 +139,13 @@
         "ssh_handshake": "SSH 핸드셰이크"
       },
       "cancel_all": "모두 취소",
-      "target_unknown": "대상"
+      "target_unknown": "대상",
+      "errors": {
+        "timed_out": "SSH 연결 시간이 초과되었습니다",
+        "connection_failed": "SSH 연결 실패: {{reason}}",
+        "auth_failed": "SSH 인증 실패: {{reason}}",
+        "dns_failed": "DNS 확인 실패: {{detail}}"
+      }
     }
   }
 }

@@ -1081,7 +1081,7 @@ impl WorkspaceApp {
                 }
             }))
             .when(titlebar_visible, |root| {
-                root.child(self.render_title_bar(window, cx))
+                root.child(self.render_title_bar(false, window, cx))
             })
             .child(
                 div()

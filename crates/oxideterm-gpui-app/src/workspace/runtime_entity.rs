@@ -747,7 +747,21 @@ impl WorkspaceRuntimeEntity {
                 Some(detail),
             );
         }
+        let failed_error = result.as_ref().err().cloned();
         let job = self.reconnect_orchestrator.finish(&node_id.0, result);
+        if let Some(error) = failed_error
+            && let Some(connection_id) = self.node_router.connection_id_for_node(node_id)
+            && self
+                .ssh_registry
+                .get(&connection_id)
+                .is_some_and(|handle| matches!(handle.state(), ConnectionState::LinkDown))
+        {
+            // Converge exhausted LinkDown connections to Error so residual
+            // transport callbacks cannot re-trigger another reconnect cycle.
+            let _ = self
+                .ssh_registry
+                .mark_state_without_event(&connection_id, ConnectionState::Error(error));
+        }
         self.reconnect_orchestrator
             .enforce_terminal_job_cap(MAX_RETAINED_RECONNECT_JOBS);
         job

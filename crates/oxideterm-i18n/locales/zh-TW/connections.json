@@ -70,6 +70,82 @@
       "connection_failed": "連線失敗",
       "no_connection_id": "重新連線後未分配連線 ID。"
     },
-    "failedFetchStats": "取得統計資訊失敗"
+    "failedFetchStats": "取得統計資訊失敗",
+    "toast": {
+      "proxy_chain_established": "代理鏈連線已建立",
+      "proxy_chain_invalid": "代理鏈無效",
+      "proxy_hop_kbi_unsupported": "該跳板機暫不支援 keyboard-interactive/2FA",
+      "proxy_hop_auth_unsupported": "該跳板機使用了不支援的驗證類型",
+      "proxy_chain_desc": "鏈路深度 {{depth}}。拓撲已同步。"
+    },
+    "errors": {
+      "chain_busy_title": "操作正在進行",
+      "chain_busy_desc": "另一條連線鏈正在執行，請稍候。",
+      "node_connecting_title": "正在連線",
+      "node_connecting_desc": "該節點已經在連線中。",
+      "chain_failed_title": "連線失敗",
+      "chain_failed_desc": "在節點 {{position}}/{{total}} 失敗：{{error}}",
+      "generic_title": "連線錯誤"
+    },
+    "reconnect": {
+      "starting": "{{name}} 正在恢復連線...",
+      "ssh_restored": "SSH 連線已恢復",
+      "completed": "連線已恢復，{{count}} 個服務已重建",
+      "failed": "連線恢復失敗: {{error}}",
+      "cancelled": "已取消重連",
+      "recovered": "連線已恢復 - 會話完整保留"
+    },
+    "trace": {
+      "connecting": "正在連線 {{label}}",
+      "reconnecting": "正在重新連線 {{label}}",
+      "connecting_chain": "正在連線 {{current}}/{{total}}: {{label}}",
+      "reconnecting_chain": "正在重新連線 {{current}}/{{total}}: {{label}}",
+      "failed": "連線失敗：{{label}}",
+      "connected": "已連線 · {{elapsed}}",
+      "cancel_all": "全部取消",
+      "target_unknown": "目標",
+      "diagnostics": {
+        "kind": {
+          "key_exchange": "金鑰交換",
+          "host_key": "主機金鑰",
+          "cipher": "加密演算法",
+          "mac": "MAC",
+          "compression": "壓縮"
+        },
+        "summary": {
+          "key_exchange": "伺服器只提供目前安全策略未啟用的金鑰交換演算法。",
+          "host_key": "伺服器主機金鑰演算法與目前安全策略不相符。",
+          "host_key_ssh_rsa": "伺服器只支援 ssh-rsa 主機金鑰，而該演算法預設已停用。",
+          "cipher": "伺服器加密演算法清單與目前用戶端策略沒有交集。",
+          "cipher_legacy": "伺服器只提供 CBC 或 3DES 等舊版加密演算法。請升級伺服器，或明確啟用舊版相容模式。",
+          "mac": "伺服器 MAC 清單與目前用戶端策略沒有交集。請升級伺服器，或啟用相容的 MAC 策略。",
+          "compression": "伺服器壓縮模式與用戶端策略沒有交集。"
+        },
+        "client_offered": "用戶端提供：{{algorithms}}",
+        "server_offered": "伺服器提供：{{algorithms}}",
+        "missing_match": "缺少交集：{{reason}}",
+        "no_common": "沒有共同的{{kind}}演算法"
+      },
+      "stage": {
+        "queued": "已排入佇列",
+        "preparing": "準備連線",
+        "opening_transport": "開啟傳輸通道",
+        "ssh_handshake": "SSH 握手",
+        "host_key": "檢查主機金鑰",
+        "authentication": "正在驗證",
+        "kerberos_credentials": "正在檢查 Kerberos 憑證",
+        "gssapi_exchange": "正在交換 GSSAPI 權杖",
+        "fallback_authentication": "正在嘗試備用驗證",
+        "pty": "配置 PTY",
+        "shell_ready": "啟動 Shell",
+        "ready": "就緒"
+      },
+      "errors": {
+        "timed_out": "SSH 連線逾時",
+        "connection_failed": "SSH 連線失敗：{{reason}}",
+        "auth_failed": "SSH 驗證失敗：{{reason}}",
+        "dns_failed": "DNS 解析失敗：{{detail}}"
+      }
+    }
   }
 }
