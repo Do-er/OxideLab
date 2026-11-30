@@ -6,8 +6,8 @@ description:
 
 # OxideLab Codebase Source Map & Architecture Index
 
-本规则为 AI 提供 OxideLab 全仓库（79 个 Crates）的**功能到源码直达索引地图**。
-AI 在接收到用户的功能修改、Bug 修复、UI 调整或性能优化请求时，应优先查阅本地图，直接定位关键文件，严禁全仓库无序盲搜。
+本规则为 AI 提供 OxideLab 全仓库（约 80 个 Crates）的**功能到源码直达索引地图**。
+AI 在接收到用户的功能修改、Bug 修复、UI 调整或性能优化请求时，应优先查阅本地图，直接定位关键文件，严禁全仓库无序盲搜。未能本地图覆盖的模块，再按 crate 名与 `mod` 声明定位；索引过期时以源码为准并顺手修正条目。
 
 ---
 
@@ -61,9 +61,9 @@ AI 在接收到用户的功能修改、Bug 修复、UI 调整或性能优化请�
 ### 2.3 底部快捷命令条（Command Sender）
 | 需求场景 | 关键文件与路径 | 说明 |
 | :--- | :--- | :--- |
-| **底层发送模型与状态** | `crates/oxideterm-terminal/src/command_sender.rs` | 命令队列、状态机、多终端目标派发 |
-| **工作区交互与定时器** | `crates/oxideterm-gpui-app/src/workspace/terminal_command_sender.rs` | 定时重复、按键事件、文档状态管理 |
-| **UI 输入栏与控制按钮** | `crates/oxideterm-gpui-app/src/workspace/terminal_command_bar/sender.rs` | 底部输入框、运行/停止、步进调节器渲染 |
+| **命令面板状态与执行模型** | `crates/oxideterm-gpui-app/src/workspace/terminal_command_composer.rs` | 文档集合、`interval_ms`、`repeat_count`、目标 `PaneId` 集合、`start`/`stop` 与运行任务 |
+| **命令栏外壳与广播目标** | `crates/oxideterm-gpui-app/src/workspace/terminal_command_bar.rs`<br>`crates/oxideterm-gpui-app/src/workspace/terminal_command_bar/bar.rs` | 面板展开状态、目标选择弹层、广播菜单与横向布局 |
+| **输入区与发送控件** | `crates/oxideterm-gpui-app/src/workspace/terminal_command_bar/composer.rs` | 底部输入框、运行/停止按钮、间隔与重复次数胶囊 |
 
 ### 2.4 界面布局与视窗组织（Workspace, Tabs & Sidebar）
 | 需求场景 | 关键文件与路径 | 说明 |
@@ -71,7 +71,7 @@ AI 在接收到用户的功能修改、Bug 修复、UI 调整或性能优化请�
 | **顶部标签栏 (TabBar)** | `crates/oxideterm-gpui-app/src/workspace/tabs/` | 标签拖拽、重命名、关闭、多窗口分离 (`detach.rs`) |
 | **窗口标题栏 (TitleBar)** | `crates/oxideterm-gpui-app/src/workspace/sidebar/titlebar.rs` | 紧凑操作按钮、后台任务摘要指示 |
 | **左侧与右侧活动栏** | `crates/oxideterm-gpui-app/src/workspace/sidebar/activity.rs` | 左侧会话/连接图标、右侧 AI/Host Tools 图标 |
-| **会话树与已存主机列表** | `crates/oxideterm-gpui-app/src/workspace/sidebar/sessions.rs`<br>`crates/oxideterm-gpui-app/src/workspace/sidebar/connections.rs` | SSH 节点树、分组、右键连接菜单 |
+| **会话树与已存主机列表** | `crates/oxideterm-gpui-app/src/workspace/sidebar/sessions.rs`<br>`crates/oxideterm-gpui-app/src/workspace/session_manager/` | SSH 节点树、分组、右键连接菜单；已存主机与分组的增删改查 |
 | **多终端分屏网格** | `crates/oxideterm-gpui-app/src/workspace/pane_tree.rs` | 左右分屏、上下分屏、焦点切换、尺寸拖拽 |
 | **全局主窗口装配根入口** | `crates/oxideterm-gpui-app/src/workspace/root/render.rs`<br>`crates/oxideterm-gpui-app/src/workspace/root/init.rs` | 整体视窗布局组装、事件总线分发 |
 | **快捷命令抽屉 (Quick Commands)** | `crates/oxideterm-gpui-app/src/workspace/quick_commands_view.rs` | 常用脚本库、分组抽屉、卡片悬停预览 |
@@ -89,7 +89,7 @@ AI 在接收到用户的功能修改、Bug 修复、UI 调整或性能优化请�
 | 需求场景 | 关键文件与路径 | 说明 |
 | :--- | :--- | :--- |
 | **主题色彩与 Token 定义** | `crates/oxideterm-theme/` | 预设主题（Tokyo Night, Catppuccin, OneDark 等） |
-| **亮暗主题双配置模型** | `crates/oxideterm-settings/src/model/theme.rs` | `ThemeSettings`、跟随系统/显式指定 |
+| **亮暗主题双配置模型** | `crates/oxideterm-settings/src/model/ui_connection.rs` | `follow_system_appearance`、`system_themes`：跟随系统或显式指定 |
 | **外观设置页面 UI** | `crates/oxideterm-gpui-app/src/workspace/settings/appearance.rs` | 主题选择器、透明度调节、光标样式 |
 | **背景媒体与视频壁纸播放** | `crates/oxideterm-gpui-background/src/player.rs`<br>`crates/oxideterm-background-media/` | 内存安全熔断（192MB/64MB）、MP4/GIF 硬件解码 |
 | **应用内置图标与变体** | `crates/oxideterm-gpui-app/src/app_icon.rs` | 应用图标色彩变体、任务栏图标更新 |
@@ -127,7 +127,3 @@ AI 在接收到用户的功能修改、Bug 修复、UI 调整或性能优化请�
 2. **严禁破坏分层模型**：
    - 不得在纯逻辑 crate 中引入 GPUI 渲染依赖。
    - 不得在单个终端 Pane 中隐式断开全局共享的 SSH 节点。
-3. **文案必须接入 i18n**：
-   - 禁止在 Rust 代码中硬编码用户可见文本，必须使用 `self.i18n.t(...)`。
-4. **编译安全红线**：
-   - 仅允许执行 `cargo check -p oxideterm-gpui-app` 快速检查，严禁擅自执行全局 `cargo build` / `cargo test`。

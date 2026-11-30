@@ -51,7 +51,7 @@
 - 优先测试公开行为和高风险分支，避免依赖实现细节的脆弱模拟。
 - **同一功能的实现、调用方和必要测试应集中修改完成，再统一运行对应检查；不要每改几行或一个文件就启动一次构建，请尊重用户的硬盘，不要无谓的检查。**
 - 不把 `cargo run` 当作每次修改后的常规检查；需要运行应用验收时，集中完成修改后再统一启动。用户负责手工验收时，由用户启动应用，不自行反复运行。
-- 禁止编译或运行测试目标（`cargo test`、`cargo check --tests`、`cargo check --all-targets`、`cargo nextest`）。代码修改后的类型校验只用 `cargo check -p oxideterm-gpui-app`；不以独立 `CARGO_TARGET_DIR`、临时 worktree 或临时克隆绕开限制。完整约束见 `.agents/rules/cargo_execution.md`。
+- 默认不执行测试目标命令（`cargo test`、`cargo check --tests`、`cargo check --all-targets`、`cargo nextest`），只给出用户可直接粘贴的聚焦命令与预期结果；用户明确指示运行测试时方可自动执行。代码修改后的类型校验只用 `cargo check -p oxideterm-gpui-app`；不以独立 `CARGO_TARGET_DIR`、临时 worktree 或临时克隆绕开限制。完整约束见 `.agents/rules/cargo_execution.md`。
 - 复用仍然有效的验证结果。相关代码、依赖、构建配置和验证环境未变化时，不重复构建或运行相同检查；检查失败后先集中修复已发现的问题，再重跑受影响的检查。
 - 验证范围应与风险相称：选择聚焦测试、相关 crate 的检查和必要回归测试，避免重复编译相同目标。例如同一配置下 Clippy 已通过，不再仅为确认编译而运行一次 `cargo check`。
 - 性能敏感修改必须记录修改前基线，并在修改后使用同一环境和同一基准复测。
