@@ -86,6 +86,47 @@ pub enum ConnectionConsumer {
     MoshBootstrap(String),
 }
 
+impl ConnectionConsumer {
+    /// Logical node this consumer belongs to, when the consumer is the node owner.
+    ///
+    /// Only the node owner claims the physical transport. Terminals, SFTP and
+    /// forwarding attach to that owner's connection id afterwards, so this is the
+    /// single place where a route can be attributed to a pool entry.
+    fn owning_node_id(&self) -> Option<&str> {
+        match self {
+            Self::NodeRouter(node_id) => Some(node_id.as_str()),
+            Self::Terminal(_)
+            | Self::Sftp(_)
+            | Self::PortForward(_)
+            | Self::Monitor(_)
+            | Self::X11Forward(_)
+            | Self::Ide(_)
+            | Self::PublicMcp(_)
+            | Self::MoshBootstrap(_) => None,
+        }
+    }
+}
+
+/// Pool identity of one physical transport.
+///
+/// The endpoint alone cannot identify a machine: the same private address behind
+/// two different jump hosts is two different machines, and with identical
+/// credentials their configs produce the same `connection_key`. Keying the pool
+/// by endpoint therefore let one node adopt another node's transport and silently
+/// redirect terminals, SFTP and forwarding to the wrong host. The owning node is
+/// part of the identity, so a route change also yields a new transport.
+///
+/// Consumers that are not the node owner keep the endpoint-only form: they do not
+/// create entries of their own, and resolving them through the node's id would
+/// require a router lookup the registry does not own.
+fn pool_key_for_consumer(config: &SshConfig, consumer: &ConnectionConsumer) -> String {
+    let endpoint_key = config.connection_key();
+    match consumer.owning_node_id() {
+        Some(node_id) => format!("{endpoint_key}|node={node_id}"),
+        None => endpoint_key,
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionInfo {
@@ -266,15 +307,6 @@ struct ConnectionEntry {
 }
 
 impl ConnectionEntry {
-    fn new(
-        config: SshConfig,
-        pool_config: ConnectionPoolConfig,
-        audit: Option<&oxideterm_audit::AuditContext>,
-    ) -> Self {
-        let key = config.connection_key();
-        Self::new_with_key(config, key, pool_config, false, audit)
-    }
-
     fn new_with_key(
         config: SshConfig,
         key: String,
@@ -897,14 +929,16 @@ impl SshConnectionRegistry {
     }
 
     pub fn acquire(&self, config: SshConfig, consumer: ConnectionConsumer) -> SshConnectionHandle {
-        let key = config.connection_key();
+        let key = pool_key_for_consumer(&config, &consumer);
         let entry = self
             .by_key
             .entry(key.clone())
             .or_insert_with(|| {
-                let entry = Arc::new(ConnectionEntry::new(
+                let entry = Arc::new(ConnectionEntry::new_with_key(
                     config,
+                    key.clone(),
                     *self.config.read(),
+                    false,
                     self.audit.as_ref(),
                 ));
                 self.by_id.insert(entry.connection_id.clone(), key);
@@ -2835,6 +2869,56 @@ mod tests {
 
         registry.release(first.connection_id(), &consumer);
         assert_eq!(first.info().ref_count, 0);
+    }
+
+    #[test]
+    fn nodes_behind_different_jump_hosts_never_share_a_pool_entry() {
+        // Two isolated private machines can present the same address and the same
+        // credentials. Route is the only difference, so the pool must not merge
+        // them: merging made the later connect overwrite the earlier transport and
+        // every consumer of the first node then reached the second machine.
+        let registry = SshConnectionRegistry::default();
+        let target = SshConfig::password("192.168.1.10", 22, "root", "batch-fleet-password");
+        let node_a = ConnectionConsumer::NodeRouter("target-via-jump-a".into());
+        let node_b = ConnectionConsumer::NodeRouter("target-via-jump-b".into());
+
+        let via_a = registry.acquire(target.clone(), node_a.clone());
+        let via_b = registry.acquire(target.clone(), node_b.clone());
+
+        assert_ne!(via_a.connection_id(), via_b.connection_id());
+        assert_eq!(via_a.info().consumers, vec![node_a]);
+        assert_eq!(via_b.info().consumers, vec![node_b]);
+
+        // The same node keeps one transport for every consumer it gains, so
+        // reconnecting a node does not accumulate pool entries.
+        let again = registry.acquire(target, via_a.info().consumers[0].clone());
+        assert_eq!(again.connection_id(), via_a.connection_id());
+    }
+
+    #[test]
+    fn routed_nodes_keep_distinct_pool_keys() {
+        let config = SshConfig::password("192.168.1.10", 22, "root", "batch-fleet-password");
+        let via_a = pool_key_for_consumer(
+            &config,
+            &ConnectionConsumer::NodeRouter("target-via-jump-a".into()),
+        );
+        let via_b = pool_key_for_consumer(
+            &config,
+            &ConnectionConsumer::NodeRouter("target-via-jump-b".into()),
+        );
+        assert_ne!(via_a, via_b);
+
+        // A consumer that does not own a node keeps the endpoint-only key, so
+        // registries populated by terminal/SFTP/FORWARD consumers behave as before.
+        let endpoint_key = config.connection_key();
+        assert_eq!(
+            pool_key_for_consumer(&config, &ConnectionConsumer::Terminal("term-1".into())),
+            endpoint_key
+        );
+        assert_eq!(
+            pool_key_for_consumer(&config, &ConnectionConsumer::Sftp("files".into())),
+            endpoint_key
+        );
     }
 
     #[test]

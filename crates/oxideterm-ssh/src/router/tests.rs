@@ -1002,8 +1002,13 @@ mod tests {
         );
 
         let terminal_consumer = ConnectionConsumer::Terminal("term-target".to_string());
-        let terminal = registry.acquire(child_config, terminal_consumer.clone());
-        assert_eq!(terminal.connection_id(), child.connection_id());
+        // A terminal never resolves its own transport from a config: the pool is
+        // keyed by owning node, so only the node can say which route the endpoint
+        // was reached through. Acquire through the router the way the app does.
+        let terminal = router
+            .acquire_connection(&child_id, terminal_consumer.clone())
+            .unwrap();
+        assert_eq!(terminal.connection_id, child.connection_id());
         router
             .bind_terminal_endpoint(
                 &child_id,
@@ -1208,5 +1213,72 @@ mod tests {
             .info()
             .consumers
             .contains(&ConnectionConsumer::PortForward("target:forward".into())));
+    }
+
+    #[test]
+    fn identical_targets_behind_two_jump_hosts_resolve_to_their_own_transport() {
+        // Reproduces a production report: two isolated private machines with the
+        // same address and the same batch credentials, reached through different
+        // jump hosts. Keying the pool by endpoint made the second target adopt the
+        // first target's entry, so a terminal opened on the first node ran on the
+        // second machine.
+        let registry = SshConnectionRegistry::default();
+        let router = NodeRouter::new(registry.clone());
+        let target = SshConfig::password("192.168.1.10", 22, "root", "batch-fleet-password");
+
+        let tree_a = router
+            .expand_manual_preset(
+                "saved-jump-a",
+                vec![SshConfig::password("10.23.129.148", 22, "root", "batch-fleet-password")],
+                target.clone(),
+            )
+            .unwrap();
+        let tree_b = router
+            .expand_manual_preset(
+                "saved-jump-b",
+                vec![SshConfig::password("10.23.129.57", 22, "root", "batch-fleet-password")],
+                target.clone(),
+            )
+            .unwrap();
+
+        // Each tree materializes its own target node, so the two chains are
+        // separate nodes even though their endpoint configs are byte-identical.
+        assert_ne!(tree_a.target_node_id, tree_b.target_node_id);
+
+        let node_consumer = |node_id: &NodeId| ConnectionConsumer::NodeRouter(node_id.0.clone());
+        let connection_a = registry.acquire(
+            target.clone(),
+            node_consumer(&tree_a.target_node_id),
+        );
+        let connection_b = registry.acquire(target, node_consumer(&tree_b.target_node_id));
+        assert_ne!(connection_a.connection_id(), connection_b.connection_id());
+
+        let _ = registry.mark_state(connection_a.connection_id(), ConnectionState::Active);
+        let _ = registry.mark_state(connection_b.connection_id(), ConnectionState::Active);
+        router
+            .bind_connection(&tree_a.target_node_id, connection_a.connection_id().to_string())
+            .unwrap();
+        router
+            .bind_connection(&tree_b.target_node_id, connection_b.connection_id().to_string())
+            .unwrap();
+
+        // Each node keeps resolving to its own transport, and the reverse index
+        // still attributes each connection to the node that owns it.
+        assert_eq!(
+            router.connection_id_for_node(&tree_a.target_node_id),
+            Some(connection_a.connection_id().to_string())
+        );
+        assert_eq!(
+            router.connection_id_for_node(&tree_b.target_node_id),
+            Some(connection_b.connection_id().to_string())
+        );
+        assert_eq!(
+            router.node_id_for_connection(connection_a.connection_id()),
+            Some(tree_a.target_node_id.clone())
+        );
+        assert_eq!(
+            router.node_id_for_connection(connection_b.connection_id()),
+            Some(tree_b.target_node_id.clone())
+        );
     }
 }
