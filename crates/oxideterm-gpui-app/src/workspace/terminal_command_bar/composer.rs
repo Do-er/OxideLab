@@ -231,6 +231,7 @@ impl WorkspaceApp {
         &self,
         documents: &[TerminalCommandComposerDocumentSnapshot],
         active_id: TerminalCommandComposerId,
+        actions: AnyElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut tab_row = div()
@@ -323,7 +324,7 @@ impl WorkspaceApp {
             .flex_1()
             .min_w(px(0.0))
             .overflow_x_scrollbar()
-            .child(tab_row)
+            .child(tab_row.child(actions))
             .into_any_element()
     }
 
@@ -347,7 +348,21 @@ impl WorkspaceApp {
             .items_center()
             .gap(px(4.0))
             .child(self.terminal_composer_run_button(document_id, running, cx))
-            .child(self.terminal_composer_save_button(document_id, cx))
+            .child(self.terminal_composer_save_button(document_id, cx));
+
+        let (task_documents, active_task_id) = {
+            let composer = self.terminal_command_composer.read(cx);
+            (composer.document_snapshots(), composer.active_document_id())
+        };
+        // Task actions sit inside the centered tab row, immediately after the
+        // last label, so they keep their distance from the labels regardless
+        // of how wide the row grows.
+        let task_actions = div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .pl(px(4.0))
             .child(self.terminal_command_capsule_button(
                 LucideIcon::Plus,
                 rgb(self.tokens.ui.text_muted),
@@ -378,14 +393,14 @@ impl WorkspaceApp {
                     cx.stop_propagation();
                 },
                 cx,
-            ));
-
-        let (task_documents, active_task_id) = {
-            let composer = self.terminal_command_composer.read(cx);
-            (composer.document_snapshots(), composer.active_document_id())
-        };
-        let task_tabs =
-            self.render_terminal_command_composer_tabs(&task_documents, active_task_id, cx);
+            ))
+            .into_any_element();
+        let task_section = self.render_terminal_command_composer_tabs(
+            &task_documents,
+            active_task_id,
+            task_actions,
+            cx,
+        );
 
         let right_controls = div()
             .flex_none()
@@ -430,7 +445,7 @@ impl WorkspaceApp {
                     .justify_between()
                     .gap(px(6.0))
                     .child(left_controls)
-                    .child(task_tabs)
+                    .child(task_section)
                     .child(right_controls),
             )
             .into_any_element()
