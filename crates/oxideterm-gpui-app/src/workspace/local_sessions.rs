@@ -118,8 +118,9 @@ impl WorkspaceApp {
             };
             if let Some(config) = config {
                 let shell_id = config.shell.as_ref().map(|shell| shell.id.clone());
-                let (session_id, _) =
-                    self.create_local_terminal_tab_with_owned_session(config, title, window, cx)?;
+                let (session_id, _) = self.create_local_terminal_tab_with_owned_session(
+                    config, title, None, window, cx,
+                )?;
                 if let Some(id) = profile_id.as_deref() {
                     self.expanded_ssh_nodes.insert(local_profile_node_id(id));
                 }
@@ -231,7 +232,7 @@ impl WorkspaceApp {
         let result = self
             .local_profile_config(profile.shell_id.as_deref(), profile.cwd.as_deref())
             .and_then(|config| {
-                self.create_local_terminal_tab_with_owned_session(config, title, window, cx)
+                self.create_local_terminal_tab_with_owned_session(config, title, None, window, cx)
             });
         match result {
             Ok((session_id, _)) => {

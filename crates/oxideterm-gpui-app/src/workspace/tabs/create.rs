@@ -412,7 +412,7 @@ impl WorkspaceApp {
                 }
                 // Keep commands out of tab titles, saved shell identities and split metadata.
                 let title = self.local_terminal_tab_title();
-                self.create_local_terminal_tab_with_config(config, title, window, cx)
+                self.create_local_terminal_tab_with_config(config, title, None, window, cx)
             }
             NativeConnectionLaunch::SavedConnection(launch) => {
                 self.open_saved_connection(&launch.saved_connection_id, window, cx);
@@ -471,24 +471,32 @@ impl WorkspaceApp {
     ) -> Result<()> {
         let terminal_config = self.local_terminal_config();
         let title = self.local_terminal_tab_title();
-        self.create_local_terminal_tab_with_config(terminal_config, title, window, cx)
+        self.create_local_terminal_tab_with_config(terminal_config, title, None, window, cx)
     }
 
     pub(in crate::workspace) fn create_local_terminal_tab_with_config(
         &mut self,
         terminal_config: LocalPtyConfig,
         title: String,
+        anchor_tab_id: Option<TabId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<()> {
-        self.create_local_terminal_tab_with_owned_session(terminal_config, title, window, cx)
-            .map(|_| ())
+        self.create_local_terminal_tab_with_owned_session(
+            terminal_config,
+            title,
+            anchor_tab_id,
+            window,
+            cx,
+        )
+        .map(|_| ())
     }
 
     pub(in crate::workspace) fn create_local_terminal_tab_with_owned_session(
         &mut self,
         terminal_config: LocalPtyConfig,
         title: String,
+        anchor_tab_id: Option<TabId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(TerminalSessionId, SharedTerminalSession)> {
@@ -518,7 +526,7 @@ impl WorkspaceApp {
 
         self.register_terminal_pane(pane_id, session_id, pane.clone(), window, cx);
         self.refresh_native_plugin_terminal_hooks(cx);
-        self.insert_tab(
+        self.insert_tab_after(
             Tab {
                 id: tab_id,
                 kind: TabKind::LocalTerminal,
@@ -527,6 +535,7 @@ impl WorkspaceApp {
                 root_pane: Some(PaneNode::leaf(pane_id, session_id)),
                 active_pane_id: Some(pane_id),
             },
+            anchor_tab_id,
             cx,
         );
         self.bind_terminal_location(tab_id, pane_id, session_id, cx);
@@ -1733,6 +1742,7 @@ impl WorkspaceApp {
         node_id: &NodeId,
         post_connect_command: Option<String>,
         title: String,
+        anchor_tab_id: Option<TabId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<TerminalSessionId> {
@@ -1740,6 +1750,7 @@ impl WorkspaceApp {
             node_id,
             post_connect_command,
             title,
+            anchor_tab_id,
             true,
             window,
             cx,
@@ -1758,6 +1769,7 @@ impl WorkspaceApp {
             node_id,
             post_connect_command,
             title,
+            None,
             false,
             window,
             cx,
@@ -1769,6 +1781,7 @@ impl WorkspaceApp {
         node_id: &NodeId,
         post_connect_command: Option<String>,
         title: String,
+        anchor_tab_id: Option<TabId>,
         allow_dedicated_connection: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1781,7 +1794,7 @@ impl WorkspaceApp {
             window,
             cx,
         )?;
-        self.insert_tab(
+        self.insert_tab_after(
             Tab {
                 id: tab_id,
                 kind: TabKind::SshTerminal,
@@ -1790,6 +1803,7 @@ impl WorkspaceApp {
                 root_pane: Some(PaneNode::leaf(pane_id, session_id)),
                 active_pane_id: Some(pane_id),
             },
+            anchor_tab_id,
             cx,
         );
         self.bind_terminal_location(tab_id, pane_id, session_id, cx);
@@ -1821,6 +1835,7 @@ impl WorkspaceApp {
             &node_id,
             post_connect_command,
             title,
+            None,
             window,
             cx,
         )?;

@@ -2,14 +2,24 @@ use super::*;
 
 impl WorkspaceApp {
     pub(in crate::workspace) fn insert_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.insert_tab_after(tab, None, cx);
+    }
+
+    /// Inserts a tab next to `anchor_tab_id` in the strip; `None` appends.
+    pub(in crate::workspace) fn insert_tab_after(
+        &mut self,
+        tab: Tab,
+        anchor_tab_id: Option<TabId>,
+        cx: &mut Context<Self>,
+    ) {
         let tab_id = tab.id;
         if tab.kind == TabKind::Sftp {
             self.ensure_sftp_page(tab_id, cx);
         }
         self.register_tab_surface(&tab, cx);
-        let previous_active_tab_id = self
-            .tab_host
-            .update(cx, |tab_host, _| tab_host.insert_and_select_main_tab(tab));
+        let previous_active_tab_id = self.tab_host.update(cx, |tab_host, _| {
+            tab_host.insert_and_select_main_tab_after(tab, anchor_tab_id)
+        });
         self.apply_main_window_active_tab_change(previous_active_tab_id, Some(tab_id), cx);
     }
 

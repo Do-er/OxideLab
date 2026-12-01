@@ -290,17 +290,37 @@ impl WorkspaceTabHostEntity {
 
     /// Inserts a tab into the canonical collection and invalidates index projections.
     pub(in crate::workspace) fn insert_tab(&mut self, tab: Tab) {
+        self.insert_tab_after(tab, None);
+    }
+
+    /// Inserts a tab immediately after `anchor_tab_id` in the strip; `None` appends.
+    pub(in crate::workspace) fn insert_tab_after(
+        &mut self,
+        tab: Tab,
+        anchor_tab_id: Option<TabId>,
+    ) {
         debug_assert!(
             self.tab_by_id(tab.id).is_none(),
             "tab identity must be unique inside one workspace"
         );
-        self.tabs.push(tab);
+        match anchor_tab_id.and_then(|anchor_id| self.tab_index_by_id(anchor_id)) {
+            Some(index) => self.tabs.insert(index + 1, tab),
+            None => self.tabs.push(tab),
+        }
         self.active_tab_index_cache.set(None);
     }
 
     pub(in crate::workspace) fn insert_and_select_main_tab(&mut self, tab: Tab) -> Option<TabId> {
+        self.insert_and_select_main_tab_after(tab, None)
+    }
+
+    pub(in crate::workspace) fn insert_and_select_main_tab_after(
+        &mut self,
+        tab: Tab,
+        anchor_tab_id: Option<TabId>,
+    ) -> Option<TabId> {
         let tab_id = tab.id;
-        self.insert_tab(tab);
+        self.insert_tab_after(tab, anchor_tab_id);
         self.select_main_tab(Some(tab_id))
     }
 
@@ -2092,6 +2112,32 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![last, third, pending]
         );
+    }
+
+    #[test]
+    fn anchored_insert_places_tab_directly_after_its_source() {
+        let mut tab_host = WorkspaceTabHostEntity::new();
+        let source = TabId(1);
+        let trailing = TabId(2);
+        let anchored = TabId(3);
+        let appended = TabId(4);
+
+        tab_host.insert_tab(test_tab(source, None));
+        tab_host.insert_tab(test_tab(trailing, None));
+        assert_eq!(
+            tab_host.insert_and_select_main_tab_after(test_tab(anchored, None), Some(source)),
+            None
+        );
+        tab_host.insert_tab_after(test_tab(appended, None), None);
+
+        assert_eq!(
+            tab_host
+                .main_tabs()
+                .map(|(_, tab)| tab.id)
+                .collect::<Vec<_>>(),
+            vec![source, anchored, trailing, appended]
+        );
+        assert_eq!(tab_host.active_tab_id(), Some(anchored));
     }
 
     #[test]

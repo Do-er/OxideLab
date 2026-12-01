@@ -517,6 +517,7 @@ impl WorkspaceApp {
                                             .create_local_terminal_tab_with_owned_session(
                                                 config,
                                                 title,
+                                                None,
                                                 window,
                                                 cx,
                                             ) {

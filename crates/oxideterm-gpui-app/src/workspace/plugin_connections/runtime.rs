@@ -372,8 +372,8 @@ impl WorkspaceApp {
                         load_profile: false,
                         ..Default::default()
                     };
-                    if let Ok((_session_id, terminal)) =
-                        self.create_local_terminal_tab_with_owned_session(config, title, window, cx)
+                    if let Ok((_session_id, terminal)) = self
+                        .create_local_terminal_tab_with_owned_session(config, title, None, window, cx)
                     {
                         if let Some(tab) = self.active_tab_id(cx) {
                             self.plugin_entity.update(cx, |plugins, _| {
@@ -414,6 +414,7 @@ impl WorkspaceApp {
                         &node,
                         Some(command),
                         title,
+                        None,
                         window,
                         cx,
                     ) && let Some(location) =

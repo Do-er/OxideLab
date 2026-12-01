@@ -425,6 +425,7 @@ impl WorkspaceApp {
                     &lease.node_id,
                     None,
                     title.clone(),
+                    None,
                     window,
                     cx,
                 ) {
@@ -447,6 +448,7 @@ impl WorkspaceApp {
                 match self.create_local_terminal_tab_with_owned_session(
                     self.local_terminal_config(),
                     title.clone(),
+                    None,
                     window,
                     cx,
                 ) {

@@ -2142,6 +2142,7 @@ impl WorkspaceApp {
         if let Err(error) = self.create_local_terminal_tab_with_config(
             terminal_config,
             self.local_terminal_tab_title(),
+            None,
             window,
             cx,
         ) {

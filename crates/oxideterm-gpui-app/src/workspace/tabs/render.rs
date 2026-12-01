@@ -904,12 +904,27 @@ impl WorkspaceApp {
             }
         };
         if is_local {
-            let _ = self.create_local_terminal_tab(window, cx);
+            let terminal_config = self.local_terminal_config();
+            let title = self.local_terminal_tab_title();
+            let _ = self.create_local_terminal_tab_with_config(
+                terminal_config,
+                title,
+                Some(tab_id),
+                window,
+                cx,
+            );
         } else if let Some(session_id) = ssh_session_id {
             let Some(node_id) = self.workspace_runtime.read(cx).ssh_terminal_node_id(session_id) else {
                 return;
             };
-            let _ = self.create_ssh_terminal_tab_for_existing_node(&node_id, None, title, window, cx);
+            let _ = self.create_ssh_terminal_tab_for_existing_node(
+                &node_id,
+                None,
+                title,
+                Some(tab_id),
+                window,
+                cx,
+            );
         }
     }
 

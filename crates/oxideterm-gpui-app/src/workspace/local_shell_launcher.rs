@@ -101,8 +101,13 @@ impl WorkspaceApp {
         );
         self.local_shell_launcher_open = false;
         self.local_shell_launcher_selected_id = None;
-        let _ =
-            self.create_local_terminal_tab_with_config(terminal_config, shell.label, window, cx);
+        let _ = self.create_local_terminal_tab_with_config(
+            terminal_config,
+            shell.label,
+            None,
+            window,
+            cx,
+        );
     }
 
     fn launch_selected_local_shell(&mut self, window: &mut Window, cx: &mut Context<Self>) {

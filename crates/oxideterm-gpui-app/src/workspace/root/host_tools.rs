@@ -125,7 +125,7 @@ impl WorkspaceApp {
                     ..Default::default()
                 };
                 if self
-                    .create_local_terminal_tab_with_config(config, title, window, cx)
+                    .create_local_terminal_tab_with_config(config, title, None, window, cx)
                     .is_err()
                 {
                     self.push_host_tools_window_notice(
@@ -234,7 +234,7 @@ impl WorkspaceApp {
     ) {
         let config = local_host_tool_terminal_config(command, &title);
         let opened = self
-            .create_local_terminal_tab_with_config(config, title, window, cx)
+            .create_local_terminal_tab_with_config(config, title, None, window, cx)
             .is_ok();
         if opened {
             self.push_host_tools_window_notice(opened_notice, TerminalNoticeVariant::Success, cx);
