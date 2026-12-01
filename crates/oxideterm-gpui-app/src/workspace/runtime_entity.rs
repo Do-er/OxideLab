@@ -85,6 +85,7 @@ pub(in crate::workspace) enum ReconnectRuntimeEffect {
     NodeConnectFailed {
         node_id: NodeId,
         error: String,
+        host_key_status: Option<oxideterm_ssh::HostKeyStatus>,
         action: ReconnectFailureAction,
     },
     GraceRecovered {
@@ -961,6 +962,7 @@ impl WorkspaceRuntimeEntity {
                                 node_id: worker_node_id,
                                 connection_id: worker_connection_id,
                                 error: error.to_string(),
+                                host_key_status: None,
                                 attempt_id,
                                 job_id: worker_job_id,
                             });
@@ -986,7 +988,10 @@ impl WorkspaceRuntimeEntity {
                         .await
                 }
                 .map(|handle| handle.connection_id().to_string())
-                .map_err(|error| error.to_string());
+                .map_err(|error| {
+                    let host_key_status = host_key_status_from_transport_error(&error);
+                    (error.to_string(), host_key_status)
+                });
                 let _ = match result {
                     Ok(connection_id) => reconnect_tx.send(ReconnectWorkerResult::NodeConnected {
                         node_id: worker_node_id,
@@ -994,13 +999,16 @@ impl WorkspaceRuntimeEntity {
                         attempt_id,
                         job_id: worker_job_id,
                     }),
-                    Err(error) => reconnect_tx.send(ReconnectWorkerResult::NodeConnectFailed {
-                        node_id: worker_node_id,
-                        connection_id: worker_connection_id,
-                        error,
-                        attempt_id,
-                        job_id: worker_job_id,
-                    }),
+                    Err((error, host_key_status)) => {
+                        reconnect_tx.send(ReconnectWorkerResult::NodeConnectFailed {
+                            node_id: worker_node_id,
+                            connection_id: worker_connection_id,
+                            error,
+                            host_key_status,
+                            attempt_id,
+                            job_id: worker_job_id,
+                        })
+                    }
                 };
             };
             match audit_context {
@@ -2716,6 +2724,7 @@ impl WorkspaceRuntimeEntity {
                 node_id,
                 connection_id,
                 error,
+                host_key_status,
                 attempt_id,
                 job_id,
             } => {
@@ -2762,6 +2771,7 @@ impl WorkspaceRuntimeEntity {
                 Some(ReconnectRuntimeEffect::NodeConnectFailed {
                     node_id,
                     error,
+                    host_key_status,
                     action,
                 })
             }
@@ -3069,6 +3079,32 @@ fn should_install_remote_shell_integration(
         && (force_install
             || (mode == RemoteShellIntegrationMode::Enabled
                 && state != oxideterm_terminal::RemoteShellIntegrationState::Installed))
+}
+
+fn host_key_status_from_transport_error(
+    error: &oxideterm_ssh::SshTransportError,
+) -> Option<oxideterm_ssh::HostKeyStatus> {
+    match error {
+        oxideterm_ssh::SshTransportError::HostKeyUnknown {
+            fingerprint,
+            key_type,
+            ..
+        } => Some(oxideterm_ssh::HostKeyStatus::Unknown {
+            fingerprint: fingerprint.clone(),
+            key_type: key_type.clone(),
+        }),
+        oxideterm_ssh::SshTransportError::HostKeyChanged {
+            expected_fingerprint,
+            actual_fingerprint,
+            key_type,
+            ..
+        } => Some(oxideterm_ssh::HostKeyStatus::Changed {
+            expected_fingerprint: expected_fingerprint.clone(),
+            actual_fingerprint: actual_fingerprint.clone(),
+            key_type: key_type.clone(),
+        }),
+        _ => None,
+    }
 }
 
 fn reconnect_error_is_non_retryable(error: &str) -> bool {
@@ -3433,6 +3469,7 @@ mod tests {
                         node_id,
                         connection_id: connection_id.to_string(),
                         error: "password=super-secret-value".to_string(),
+                        host_key_status: None,
                         attempt_id,
                         job_id: None,
                     },
@@ -4119,6 +4156,7 @@ mod tests {
                 node_id: node_id.clone(),
                 connection_id,
                 error: "late authentication failure".to_string(),
+                host_key_status: None,
                 attempt_id,
                 job_id: None,
             })

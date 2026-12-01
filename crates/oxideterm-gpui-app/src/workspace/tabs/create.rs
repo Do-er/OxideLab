@@ -1892,7 +1892,10 @@ impl WorkspaceApp {
             .node_metadata(&node_id)
             .and_then(|snapshot| snapshot.parent_id)
             .is_some();
-        if target_has_parent && self.node_router.connection_id_for_node(&node_id).is_none() {
+        // Child nodes retain their last failed or disconnected connection_id in
+        // node_router until retired; treat non-active nodes as needing a fresh
+        // routed preflight so host-key changes still surface the prompt.
+        if target_has_parent && !self.node_connection_is_active_or_connecting(&node_id) {
             let intent = mark_used_connection_id
                 .clone()
                 .or_else(|| saved_connection_id.clone())

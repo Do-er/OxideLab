@@ -152,6 +152,10 @@ pub(in crate::workspace) enum SshConnectionIntent {
         saved_connection_id: Option<String>,
         terminal_options: SshTerminalConnectionOptions,
     },
+    ReconnectNode {
+        node_id: NodeId,
+        reconnect_session_ids: Vec<crate::workspace::TerminalSessionId>,
+    },
     Mosh(MoshConnectionOptions),
     StandaloneSftp {
         saved_profile_id: Option<String>,

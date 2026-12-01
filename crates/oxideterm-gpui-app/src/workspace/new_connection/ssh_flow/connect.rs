@@ -1184,6 +1184,7 @@ impl WorkspaceApp {
             | SshConnectionIntent::ConnectTemporary
             | SshConnectionIntent::TestStandaloneSftp
             | SshConnectionIntent::DrillDown { .. }
+            | SshConnectionIntent::ReconnectNode { .. }
             | SshConnectionIntent::Mosh(_)
             | SshConnectionIntent::StandaloneSftp { .. }
             | SshConnectionIntent::StandaloneSftpSecondary { .. } => {}
@@ -2041,6 +2042,58 @@ impl WorkspaceApp {
                 });
                 self.ensure_node_connection_started(&child_id, cx);
                 self.persist_session_tree_snapshot();
+            }
+            SshConnectionIntent::ReconnectNode {
+                node_id,
+                reconnect_session_ids,
+            } => {
+                self.connection_flow
+                    .update(cx, |flow, cx| flow.clear_host_key_challenge(cx));
+                if let Some(snapshot) = self.node_router.node_runtime_snapshot(&node_id) {
+                    let mut updated = snapshot.config;
+                    updated.strict_host_key_checking = config.strict_host_key_checking;
+                    updated.trust_host_key = config.trust_host_key;
+                    updated.expected_host_key_fingerprint = config.expected_host_key_fingerprint;
+                    updated.host_key_replacement = config.host_key_replacement;
+                    self.node_router.upsert_node_with_origin(
+                        node_id.clone(),
+                        updated,
+                        snapshot.origin,
+                    );
+                    self.persist_session_tree_snapshot();
+                }
+                let mut queued_panes = Vec::new();
+                for session_id in reconnect_session_ids {
+                    if let Some(location) = self.tab_host.read(cx).terminal_location(session_id)
+                        && let Some(pane) = self
+                            .tab_host
+                            .read(cx)
+                            .terminal_pane_for_target(location.pane_id, session_id)
+                        && pane.read(cx).can_reconnect_ssh()
+                    {
+                        pane.update(cx, |pane, cx| pane.set_ssh_reconnect_pending(true, cx));
+                        self.workspace_runtime.update(cx, |runtime, cx| {
+                            runtime.queue_ssh_terminal_open(
+                                crate::workspace::runtime_entity::PendingSshTerminalOpen {
+                                    node_id: node_id.clone(),
+                                    reconnect_session_id: Some(session_id),
+                                    post_connect_command: None,
+                                    mark_used_connection_id: None,
+                                    save_after_open: None,
+                                    cleanup_node_id: None,
+                                    title: String::new(),
+                                },
+                                cx,
+                            )
+                        });
+                        queued_panes.push(pane);
+                    }
+                }
+                if !self.ensure_node_connection_started(&node_id, cx) {
+                    for pane in queued_panes {
+                        pane.update(cx, |pane, cx| pane.set_ssh_reconnect_pending(false, cx));
+                    }
+                }
             }
             SshConnectionIntent::Test => self.start_ssh_test(config, cx),
             SshConnectionIntent::TestStandaloneSftp => self.start_standalone_sftp_test(config, cx),

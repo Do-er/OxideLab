@@ -75,6 +75,7 @@ pub(in crate::workspace) enum ReconnectWorkerResult {
         node_id: NodeId,
         connection_id: String,
         error: String,
+        host_key_status: Option<oxideterm_ssh::HostKeyStatus>,
         attempt_id: runtime_entity::NodeTransportAttemptId,
         job_id: Option<String>,
     },

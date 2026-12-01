@@ -290,8 +290,15 @@ impl WorkspaceApp {
                 runtime_entity::ReconnectRuntimeEffect::NodeConnectFailed {
                     node_id,
                     error,
+                    host_key_status,
                     action,
                 } => {
+                    if let Some(status) = host_key_status.as_ref()
+                        && self.try_auto_replace_host_key_on_reconnect(&node_id, status, cx)
+                    {
+                        changed = true;
+                        continue;
+                    }
                     for session_id in self
                         .workspace_runtime
                         .read(cx)
@@ -436,6 +443,9 @@ impl WorkspaceApp {
                     }
                     if !connection_chain_node {
                         self.schedule_next_reconnect_cascade_node(cx);
+                    }
+                    if let Some(status) = host_key_status {
+                        self.open_reconnect_host_key_challenge(&node_id, status, cx);
                     }
                     self.persist_session_tree_snapshot();
                     changed = true;
@@ -1920,5 +1930,137 @@ impl WorkspaceApp {
         for node_id in node_ids {
             self.schedule_grace_period_reconnect(&node_id, cx);
         }
+    }
+
+    fn try_auto_replace_host_key_on_reconnect(
+        &mut self,
+        node_id: &NodeId,
+        status: &oxideterm_ssh::HostKeyStatus,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.auto_replace_host_keys_enabled()
+            || self.active_proxy_connect_waits_for_node(node_id, cx)
+            || self
+                .workspace_runtime
+                .read(cx)
+                .pending_ssh_terminal_open_cleanup_for_node(node_id)
+                .is_some()
+        {
+            return false;
+        }
+        let Some(snapshot) = self.node_router.node_runtime_snapshot(node_id) else {
+            return false;
+        };
+        let (fingerprint, replacement) = match status {
+            oxideterm_ssh::HostKeyStatus::Unknown { fingerprint, .. } => {
+                (fingerprint.clone(), None)
+            }
+            oxideterm_ssh::HostKeyStatus::Changed {
+                expected_fingerprint,
+                actual_fingerprint,
+                key_type,
+            } => (
+                actual_fingerprint.clone(),
+                Some(oxideterm_ssh::HostKeyReplacement {
+                    host: snapshot.config.host.clone(),
+                    port: snapshot.config.port,
+                    alias: snapshot.config.host_key_alias.clone(),
+                    key_type: key_type.clone(),
+                    previous_fingerprint: expected_fingerprint.clone(),
+                    fingerprint: actual_fingerprint.clone(),
+                }),
+            ),
+            oxideterm_ssh::HostKeyStatus::Verified
+            | oxideterm_ssh::HostKeyStatus::Error { .. } => return false,
+        };
+        // Avoid retrying indefinitely if the same replacement already failed.
+        if snapshot.config.expected_host_key_fingerprint.as_deref() == Some(fingerprint.as_str())
+            && snapshot.config.host_key_replacement.is_some()
+        {
+            return false;
+        }
+        let host = snapshot.config.host.clone();
+        let mut config = snapshot.config;
+        config.strict_host_key_checking = true;
+        config.trust_host_key = Some(true);
+        config.expected_host_key_fingerprint = Some(fingerprint);
+        config.host_key_replacement = replacement;
+        self.node_router
+            .upsert_node_with_origin(node_id.clone(), config, snapshot.origin);
+        self.persist_session_tree_snapshot();
+        if self
+            .workspace_runtime
+            .read(cx)
+            .connection_chain_contains(node_id)
+        {
+            self.abort_failed_connection_chain(node_id, cx);
+        } else {
+            self.workspace_runtime
+                .update(cx, |runtime, _cx| runtime.unlock_connecting_node(node_id));
+        }
+        self.report_auto_replaced_host_key(&host, status, cx);
+        self.ensure_node_connection_started(node_id, cx)
+    }
+
+    fn open_reconnect_host_key_challenge(
+        &mut self,
+        node_id: &NodeId,
+        status: oxideterm_ssh::HostKeyStatus,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(
+            status,
+            oxideterm_ssh::HostKeyStatus::Changed { .. }
+                | oxideterm_ssh::HostKeyStatus::Unknown { .. }
+        ) || self.active_proxy_connect_waits_for_node(node_id, cx)
+            || self.connection_flow.read(cx).has_host_key_challenge()
+        {
+            return;
+        }
+        let Some(snapshot) = self.node_router.node_runtime_snapshot(node_id) else {
+            return;
+        };
+        let title = self
+            .ssh_nodes
+            .get(node_id)
+            .map(|node| node.title.clone())
+            .unwrap_or_else(|| snapshot.config.host.clone());
+        let reconnect_session_ids = self
+            .workspace_runtime
+            .read(cx)
+            .ssh_terminal_session_ids_for_node(node_id)
+            .into_iter()
+            .filter(|session_id| {
+                self.tab_host
+                    .read(cx)
+                    .terminal_location(*session_id)
+                    .and_then(|location| {
+                        self.tab_host
+                            .read(cx)
+                            .terminal_pane_for_target(location.pane_id, *session_id)
+                    })
+                    .is_some_and(|pane| pane.read(cx).can_reconnect_ssh())
+            })
+            .collect();
+        let challenge = crate::workspace::new_connection::HostKeyChallenge {
+            presence: oxideterm_gpui_ui::motion::ExitPresence::visible(),
+            host: snapshot.config.host.clone(),
+            port: snapshot.config.port,
+            host_key_alias: snapshot.config.host_key_alias.clone(),
+            config: snapshot.config,
+            title,
+            status,
+            intent: crate::workspace::SshConnectionIntent::ReconnectNode {
+                node_id: node_id.clone(),
+                reconnect_session_ids,
+            },
+            session_tree_challenge: false,
+        };
+        self.prepare_modal_interaction_boundary(cx);
+        self.connection_flow
+            .update(cx, |connection_flow, cx| {
+                connection_flow.open_host_key_challenge(challenge, cx);
+            });
+        self.needs_active_pane_focus = false;
     }
 }
