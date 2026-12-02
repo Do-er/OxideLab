@@ -80,7 +80,7 @@ impl QuickCommandsState {
     pub(in crate::workspace) fn upsert_editor_command(
         &mut self,
         draft: QuickCommandEditorDraft,
-    ) -> bool {
+    ) -> Option<QuickCommand> {
         let updated_at = now_ms();
         let command = QuickCommand {
             id: draft.id.unwrap_or_else(new_quick_command_id),
@@ -130,7 +130,7 @@ impl QuickCommandsState {
             updated_at,
         };
         if command.name.is_empty() || command.command.is_empty() {
-            return false;
+            return None;
         }
         // Persist the candidate snapshot before exposing it to readers so a
         // validation or I/O failure cannot leave unsaved editor state active.
@@ -139,9 +139,9 @@ impl QuickCommandsState {
             .iter_mut()
             .find(|existing| existing.id == command.id)
         {
-            *existing = command;
+            *existing = command.clone();
         } else {
-            commands.push(command);
+            commands.push(command.clone());
         }
         let snapshot = QuickCommandsSnapshot {
             version: QUICK_COMMANDS_SCHEMA_VERSION,
@@ -153,11 +153,11 @@ impl QuickCommandsState {
             Ok(()) => {
                 self.commands = commands;
                 self.last_persist_error = None;
-                true
+                Some(command)
             }
             Err(error) => {
                 self.last_persist_error = Some(error);
-                false
+                None
             }
         }
     }

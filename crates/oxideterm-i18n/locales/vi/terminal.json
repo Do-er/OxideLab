@@ -334,6 +334,8 @@
       "match_all": "Tất cả trường",
       "host_pattern_placeholder": "vd: prod-*",
       "toast_executed": "Quick command sent",
+      "toast_saved": "Quick command saved",
+      "toast_save_failed": "Quick command could not be saved",
       "add_group": "Add group",
       "delete_group": "Delete group",
       "delete_group_description": "Di chuyển tất cả lệnh trong “{{name}}” sang “{{destination}}” hay xóa chúng?",

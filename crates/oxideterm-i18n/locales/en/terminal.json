@@ -388,6 +388,8 @@
       "match_all": "All fields",
       "host_pattern_placeholder": "e.g., prod-*",
       "toast_executed": "Quick command sent",
+      "toast_saved": "Quick command saved",
+      "toast_save_failed": "Quick command could not be saved",
       "add_group": "Add group",
       "delete_group": "Delete group",
       "delete_group_description": "Move all commands in \"{{name}}\" to \"{{destination}}\", or delete them?",

@@ -334,6 +334,8 @@
       "match_all": "Todos los campos",
       "host_pattern_placeholder": "ej.: prod-*",
       "toast_executed": "Quick command sent",
+      "toast_saved": "Quick command saved",
+      "toast_save_failed": "Quick command could not be saved",
       "add_group": "Add group",
       "delete_group": "Delete group",
       "delete_group_description": "¿Mover todos los comandos de «{{name}}» a «{{destination}}» o eliminarlos?",

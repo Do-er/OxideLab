@@ -416,6 +416,9 @@ mod tests {
             11,
         ));
         assert_eq!(commands[0].name, "Updated");
+        // Leading whitespace is noise, but a trailing space can be part of the
+        // command itself and must survive editing and persistence alike.
+        assert_eq!(commands[0].command, "echo ready ");
         assert_eq!(commands[0].category, "custom");
         assert_eq!(commands[0].created_at, 7);
         assert_eq!(commands[0].updated_at, 11);

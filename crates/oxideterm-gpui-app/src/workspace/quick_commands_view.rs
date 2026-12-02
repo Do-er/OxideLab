@@ -262,6 +262,41 @@ fn quick_command_editor_can_save(draft: &QuickCommandEditorDraft) -> bool {
     validate_quick_command_template(&draft.command, &parameters).is_ok()
 }
 
+/// Rebuilds an editor draft from a persisted command so saving keeps the same
+/// selection and every field reflects the normalized value that was written.
+fn quick_command_editor_draft_from_command(
+    command: &QuickCommand,
+    syntax_help_expanded: bool,
+) -> QuickCommandEditorDraft {
+    QuickCommandEditorDraft {
+        id: Some(command.id.clone()),
+        name: command.name.clone(),
+        command: command.command.clone(),
+        category: command.category.clone(),
+        description: command.description.clone().unwrap_or_default(),
+        host_patterns: command.availability.host_patterns.join(", "),
+        match_field: command.availability.match_field,
+        parameters: command
+            .parameters
+            .iter()
+            .map(|parameter| QuickCommandParameterEditorDraft {
+                name: parameter.name.clone(),
+                label: parameter.label.clone(),
+                kind: parameter.kind,
+                default_value: parameter.default_value.clone().unwrap_or_default(),
+                choices: parameter.choices.join(", "),
+                required: parameter.required,
+            })
+            .collect(),
+        protocols: command.availability.protocols.clone(),
+        confirmation: command.confirmation,
+        line_delay_ms: command.line_delay_ms.to_string(),
+        syntax_help_expanded,
+        created_at: command.created_at,
+        sort_order: command.sort_order,
+    }
+}
+
 fn quick_command_space_inserts_literal(platform: bool, control: bool, alt: bool) -> bool {
     !platform && !control && !alt
 }
@@ -904,40 +939,13 @@ impl TerminalQuickCommandsState {
     }
 
     fn start_command_edit(&mut self, command: QuickCommand) {
-        let command_id = command.id.clone();
         let command_category = command.category.clone();
         self.store.category_editor = None;
         self.manager_open = true;
         self.manager_mode = QuickCommandManagerMode::Command;
         self.manager_command_category_filter = Some(command_category);
         self.button_context_menu = None;
-        self.store.command_editor = Some(QuickCommandEditorDraft {
-            id: Some(command_id),
-            name: command.name,
-            command: command.command,
-            category: command.category,
-            description: command.description.unwrap_or_default(),
-            host_patterns: command.availability.host_patterns.join(", "),
-            match_field: command.availability.match_field,
-            parameters: command
-                .parameters
-                .into_iter()
-                .map(|parameter| QuickCommandParameterEditorDraft {
-                    name: parameter.name,
-                    label: parameter.label,
-                    kind: parameter.kind,
-                    default_value: parameter.default_value.unwrap_or_default(),
-                    choices: parameter.choices.join(", "),
-                    required: parameter.required,
-                })
-                .collect(),
-            protocols: command.availability.protocols,
-            confirmation: command.confirmation,
-            line_delay_ms: command.line_delay_ms.to_string(),
-            syntax_help_expanded: false,
-            created_at: command.created_at,
-            sort_order: command.sort_order,
-        });
+        self.store.command_editor = Some(quick_command_editor_draft_from_command(&command, false));
         self.store.focused_input = Some(QuickCommandInput::CommandName);
         self.store.highlighted_command = None;
     }
@@ -1063,25 +1071,36 @@ impl TerminalQuickCommandsState {
         self.store.highlighted_command = None;
     }
 
-    fn save_command_editor(&mut self) -> bool {
-        let Some(draft) = self.store.command_editor.as_ref() else {
-            return false;
-        };
+    /// Returns `None` when nothing was attempted, `Some(true)` when the command
+    /// was persisted, and `Some(false)` when persistence itself failed.
+    fn save_command_editor(&mut self) -> Option<bool> {
+        let draft = self.store.command_editor.as_ref()?;
         if !quick_command_editor_can_save(draft) {
-            return false;
+            return None;
         }
+        let syntax_help_expanded = draft.syntax_help_expanded;
         let Some(draft) = self.store.command_editor.take() else {
-            return false;
+            return None;
         };
-        if !self.store.upsert_editor_command(draft.clone()) {
+        let Some(saved) = self.store.upsert_editor_command(draft.clone()) else {
             self.store.command_editor = Some(draft);
-            return false;
+            return Some(false);
+        };
+        // Keep the saved command selected instead of falling back to the empty
+        // inspector. The draft is rebuilt from the persisted value so the form
+        // shows exactly what was written (normalized fields, new id on create)
+        // rather than the raw input that produced it.
+        self.store.command_editor = Some(quick_command_editor_draft_from_command(
+            &saved,
+            syntax_help_expanded,
+        ));
+        // Follow the command if its group changed, so the kept selection stays
+        // inside the filtered list that the master pane renders.
+        if let Some(filter) = self.manager_command_category_filter.as_mut() {
+            *filter = saved.category.clone();
         }
-        self.command_input = None;
-        self.command_input_subscription = None;
         self.store.focused_input = None;
-        self.store.highlighted_command = None;
-        true
+        Some(true)
     }
 
     fn save_category_editor(&mut self) -> bool {
@@ -5172,11 +5191,54 @@ impl WorkspaceApp {
                 }
             });
         }
-        if self.terminal.update(cx, |terminal, _cx| {
+        let saved = self.terminal.update(cx, |terminal, _cx| {
             terminal.quick_commands.save_command_editor()
-        }) {
-            cx.notify();
+        });
+        match saved {
+            Some(true) => {
+                // The persisted body may differ from what was typed (leading
+                // whitespace is stripped), so re-render the editor from the
+                // stored value instead of leaving the two out of sync.
+                if let (Some(editor), Some(saved_command)) = (
+                    self.terminal.read(cx).quick_commands.command_input.clone(),
+                    self.terminal
+                        .read(cx)
+                        .quick_commands
+                        .store
+                        .command_editor
+                        .as_ref()
+                        .map(|draft| draft.command.clone()),
+                ) {
+                    editor.update(cx, |editor, cx| {
+                        editor.replace_text_external(saved_command, cx)
+                    });
+                }
+                // The dialog stays open to keep the command selected, so the
+                // write needs an explicit confirmation.
+                self.push_workspace_notice(
+                    TerminalNotice {
+                        title: self.i18n.t("terminal.quick_commands.toast_saved"),
+                        description: None,
+                        status_text: None,
+                        progress: None,
+                        variant: TerminalNoticeVariant::Success,
+                    },
+                    cx,
+                );
+            }
+            Some(false) => self.push_workspace_notice(
+                TerminalNotice {
+                    title: self.i18n.t("terminal.quick_commands.toast_save_failed"),
+                    description: None,
+                    status_text: None,
+                    progress: None,
+                    variant: TerminalNoticeVariant::Error,
+                },
+                cx,
+            ),
+            None => {}
         }
+        cx.notify();
     }
 
 }
@@ -5439,6 +5501,42 @@ mod terminal_command_bar_quick_command_tests {
         assert!(!quick_command_space_inserts_literal(true, false, false));
         assert!(!quick_command_space_inserts_literal(false, true, false));
         assert!(!quick_command_space_inserts_literal(false, false, true));
+    }
+
+    #[test]
+    fn saving_a_new_command_keeps_it_selected_with_persisted_values() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.json");
+        let mut state = super::TerminalQuickCommandsState::load(&path);
+        state.start_command_create();
+        let draft = state.store.command_editor.as_mut().unwrap();
+        draft.name = "Mkdir".to_string();
+        // Leading padding is normalized away; the trailing space is intentional.
+        draft.command = "  mkdir -p /mnt/leo ".to_string();
+        draft.syntax_help_expanded = true;
+
+        assert_eq!(state.save_command_editor(), Some(true));
+
+        // Saving must not drop the selection: the inspector and the row
+        // highlight both read the kept editor draft.
+        let kept = state
+            .store
+            .command_editor
+            .as_ref()
+            .expect("saved command stays selected");
+        let kept_id = kept.id.clone().expect("created command picks up its new id");
+        assert_eq!(kept.command, "mkdir -p /mnt/leo ");
+        assert!(kept.syntax_help_expanded, "editor disclosure state is kept");
+        assert_eq!(state.store.focused_input, None);
+
+        let saved = state
+            .store
+            .commands
+            .iter()
+            .find(|command| command.id == kept_id)
+            .expect("saved command is in the store");
+        assert_eq!(saved.command, kept.command);
+        assert_eq!(saved.name, kept.name);
     }
 
     #[test]

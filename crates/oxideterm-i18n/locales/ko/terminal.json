@@ -334,6 +334,8 @@
       "match_all": "모든 필드",
       "host_pattern_placeholder": "예: prod-*",
       "toast_executed": "Quick command sent",
+      "toast_saved": "Quick command saved",
+      "toast_save_failed": "Quick command could not be saved",
       "add_group": "Add group",
       "delete_group": "Delete group",
       "delete_group_description": "\"{{name}}\"의 모든 명령을 \"{{destination}}\"(으)로 이동하거나 삭제하시겠습니까?",

@@ -870,10 +870,12 @@ fn bounded_required(value: String, field: &str, max_len: usize) -> Result<String
 
 fn bounded_command_body(value: String, max_len: usize) -> Result<String, String> {
     // A body's newlines carry execution semantics: each line is one send and a
-    // trailing newline is the Enter that actually runs the final line. Unlike
-    // names and ids it must not be trimmed of `\n` or `\r`, so mirror the
-    // editor normalization (strip leading whitespace and trailing spaces/tabs).
-    let normalized = value.trim_start().trim_end_matches([' ', '\t']).to_string();
+    // trailing newline is the Enter that actually runs the final line. Trailing
+    // spaces can also be intentional (path completion, literal arguments), so
+    // unlike names and ids only leading whitespace is dropped. This must match
+    // the editor normalization in `upsert_quick_command`; otherwise a saved
+    // body silently changes after the file is reloaded.
+    let normalized = value.trim_start().to_string();
     if normalized.is_empty() {
         return Err("Quick Commands field command.command cannot be empty".to_string());
     }
@@ -1291,9 +1293,11 @@ mod tests {
     }
 
     #[test]
-    fn command_body_trailing_newline_survives_import_and_export() {
+    fn command_body_trailing_newline_and_spaces_survive_import_and_export() {
         let settings_path = temp_settings_path("body-newline");
-        let body = "mkdir -p /mnt/leo/\ncd /mnt/leo/\n";
+        // The final space is part of the body (e.g. a literal argument); trimming
+        // it would silently change the command after a reload.
+        let body = "mkdir -p /mnt/leo/ \ncd /mnt/leo/ ";
         let incoming = QuickCommandsSnapshot {
             version: QUICK_COMMANDS_SCHEMA_VERSION,
             categories: vec![quick_category("ops", "Ops", QuickCommandIcon::Zap, 0)],

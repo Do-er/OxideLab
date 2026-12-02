@@ -388,6 +388,8 @@
       "match_all": "全部字段",
       "host_pattern_placeholder": "例如：prod-*",
       "toast_executed": "快捷命令已发送",
+      "toast_saved": "快捷命令已保存",
+      "toast_save_failed": "无法保存快捷命令",
       "add_group": "新增组",
       "delete_group": "删除组",
       "delete_group_description": "“{{name}}”中的所有命令移至“{{destination}}”还是删除？",

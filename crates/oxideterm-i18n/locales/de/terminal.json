@@ -334,6 +334,8 @@
       "match_all": "Alle Felder",
       "host_pattern_placeholder": "z.B. prod-*",
       "toast_executed": "Quick command sent",
+      "toast_saved": "Quick command saved",
+      "toast_save_failed": "Quick command could not be saved",
       "add_group": "Add group",
       "delete_group": "Delete group",
       "delete_group_description": "Alle Befehle in „{{name}}“ nach „{{destination}}“ verschieben oder löschen?",

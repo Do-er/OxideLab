@@ -334,6 +334,8 @@
       "match_all": "所有欄位",
       "host_pattern_placeholder": "例如：prod-*",
       "toast_executed": "快捷命令已发送",
+      "toast_saved": "快捷命令已儲存",
+      "toast_save_failed": "無法儲存快捷命令",
       "add_group": "新增组",
       "delete_group": "删除组",
       "delete_group_description": "「{{name}}」中的所有命令移至「{{destination}}」還是刪除？",
