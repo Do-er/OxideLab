@@ -2065,6 +2065,9 @@ pub(in crate::workspace) fn select_anchor_tracks_while_closed(anchor_id: SelectA
             | SelectAnchorId::TerminalProjectMenu
             | SelectAnchorId::TerminalCastSeekbar
             | SelectAnchorId::RemoteDesktopResizeMenu(_)
+            // The tab-cleanup menu drops below its title-bar trigger, so the
+            // closed trigger rect must stay warm for a first-click open.
+            | SelectAnchorId::TitlebarTabCleanup
             // Session Manager toolbar menus use window-anchored overlays, so
             // their trigger bounds must be cached before pointer-down.
             | SelectAnchorId::SessionManagerViewMode

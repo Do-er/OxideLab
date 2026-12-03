@@ -200,6 +200,7 @@ pub enum SelectAnchorId {
     IdeFileLineEnding,
     TerminalBroadcastMenu,
     TerminalTargetMenu,
+    TitlebarTabCleanup,
     TerminalHighlightRuleSet,
     TerminalCommandBar,
     TerminalCwdMenu,

@@ -231,7 +231,8 @@ impl WorkspaceApp {
         let label = self.i18n.t("sidebar.tab_scope.clean_tabs");
         let menu_open = self.main_window_tabs.cleanup_menu_open;
         let workspace = cx.entity().downgrade();
-        div()
+        let anchor_workspace = cx.entity();
+        let button = div()
             .id("titlebar-tab-scope")
             .flex_none()
             .role(gpui::Role::Button)
@@ -244,29 +245,44 @@ impl WorkspaceApp {
                     this.open_tab_cleanup_menu(cx);
                 });
             })
-            .child(self.workspace_tooltip_icon_button(
-                LucideIcon::Trash2,
-                self.tokens.metrics.sidebar_action_icon_size,
-                rgb(text_color),
-                oxideterm_gpui_ui::button::IconButtonOptions {
-                    has_background: menu_open,
-                    background: menu_open.then(|| rgb(self.tokens.ui.bg_hover).into()),
-                    ..oxideterm_gpui_ui::button::IconButtonOptions::opaque_toolbar(
-                        action_button_size,
-                        oxideterm_gpui_ui::button::ButtonRadius::Md,
-                    )
-                },
-                label.clone(),
-                "titlebar-tab-cleanup",
-                true,
-                cx.listener(move |this, _, _window, cx| {
-                    this.clear_workspace_tooltip(&label, cx);
-                    this.open_tab_cleanup_menu(cx);
-                    cx.stop_propagation();
-                }),
-                cx.entity(),
-            ))
-            .into_any_element()
+            .child(
+                oxideterm_gpui_ui::button::icon_button(
+                    &self.tokens,
+                    Self::render_lucide_icon(
+                        LucideIcon::Rocket,
+                        self.tokens.metrics.sidebar_action_icon_size,
+                        rgb(text_color),
+                    ),
+                    oxideterm_gpui_ui::button::IconButtonOptions {
+                        has_background: menu_open,
+                        background: menu_open.then(|| rgb(self.tokens.ui.bg_hover).into()),
+                        ..oxideterm_gpui_ui::button::IconButtonOptions::opaque_toolbar(
+                            action_button_size,
+                            oxideterm_gpui_ui::button::ButtonRadius::Md,
+                        )
+                    },
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _window, cx| {
+                        this.open_tab_cleanup_menu(cx);
+                        cx.stop_propagation();
+                    }),
+                ),
+            );
+        // The menu is root-mounted, so it can only be placed correctly once the
+        // trigger reports its bounds; the probe keeps that rect current.
+        oxideterm_gpui_ui::select::select_anchor_probe(
+            SelectAnchorId::TitlebarTabCleanup,
+            button,
+            move |anchor, window, cx| {
+                window.defer(cx, move |_, cx| {
+                    let _ =
+                        anchor_workspace.update(cx, |this, cx| this.update_select_anchor(anchor, cx));
+                })
+            },
+        )
+        .into_any_element()
     }
 
     pub(in crate::workspace) fn render_tab_cleanup_menu(
@@ -278,63 +294,83 @@ impl WorkspaceApp {
             self.close_tab_cleanup_menu();
             return None;
         }
+        let anchor = self.select_anchors.get(&SelectAnchorId::TitlebarTabCleanup)?;
         let viewport_width = f32::from(window.viewport_size().width);
         let (_, menu_width) = self.tab_cleanup_trigger_metrics(window, viewport_width);
-        let right_controls_width =
-            if cfg!(any(target_os = "windows", target_os = "linux"))
-                && self.window_titlebar_controls_visible(window)
-            {
-                let button_layout = super::sidebar::client_titlebar_button_layout(cx);
-                let supported = window.window_controls();
-                button_layout
-                    .right
-                    .into_iter()
-                    .flatten()
-                    .filter(|btn| match btn {
-                        gpui::WindowButton::Minimize => supported.minimize,
-                        gpui::WindowButton::Maximize => supported.maximize,
-                        gpui::WindowButton::Close => true,
-                    })
-                    .count() as f32
-                    * 46.0
-            } else {
-                0.0
-            };
-        let action_button_width = (self.tokens.metrics.titlebar_height - 6.0) + self.tokens.spacing.one;
-        let right_offset = right_controls_width + action_button_width * 3.0 + self.tokens.spacing.two;
-        let left = (viewport_width - menu_width - right_offset).max(8.0);
-        let top = (self.window_titlebar_height(window) - 4.0).max(0.0);
+        // Center the menu directly beneath the trigger button while keeping it inside the window.
+        let trigger_center =
+            f32::from(anchor.bounds.origin.x) + f32::from(anchor.bounds.size.width) * 0.5;
+        let left = (trigger_center - menu_width * 0.5)
+            .clamp(8.0, (viewport_width - menu_width - 8.0).max(8.0));
+        let top = (f32::from(anchor.bounds.origin.y) + f32::from(anchor.bounds.size.height) - 2.0)
+            .max(0.0);
 
-        let mut list = div()
-            .w_full()
+        let mut popup = oxideterm_gpui_ui::select::select_overlay_popup(&self.tokens, menu_width)
+            .pt(px(2.0))
+            .pb(px(self.tokens.spacing.one))
+            .px(px(self.tokens.spacing.one))
             .flex()
             .flex_col()
-            .gap(px(self.tokens.spacing.one));
+            .gap(px(2.0))
+            .child(
+                div()
+                    .w_full()
+                    .px(px(self.tokens.spacing.two))
+                    .pt(px(1.0))
+                    .pb(px(3.0))
+                    .mb(px(1.0))
+                    .border_b_1()
+                    .border_color(self.workspace_divider_color(self.tokens.ui.border, 0x80))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_align(gpui::TextAlign::Center)
+                    .text_size(px(10.5))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(rgb(self.tokens.ui.text_muted))
+                    .child(self.i18n.t("sidebar.tab_scope.clean_tabs")),
+            );
         let hover_bg = rgb(self.tokens.ui.bg_hover);
+        let badge_bg = rgb(self.tokens.ui.bg_sunken);
         for target in TabCleanupTarget::ALL {
+            if matches!(target, TabCleanupTarget::All) {
+                popup = popup.child(
+                    div()
+                        .w_full()
+                        .h(px(1.0))
+                        .my(px(2.0))
+                        .bg(self.workspace_divider_color(self.tokens.ui.border, 0x80)),
+                );
+            }
             let label = self.tab_cleanup_label(target);
             let count = self.tab_cleanup_count(target, cx);
+            let enabled = count > 0;
+            let destructive = matches!(target, TabCleanupTarget::All) && enabled;
             let icon = Self::tab_cleanup_icon(target);
             let workspace = cx.entity().downgrade();
-            let pill = div()
+            let text_color = if destructive {
+                rgb(self.tokens.ui.error)
+            } else {
+                rgb(self.tokens.ui.text)
+            };
+            let icon_color = if destructive {
+                rgb(self.tokens.ui.error)
+            } else {
+                rgb(self.tokens.ui.text_muted)
+            };
+            let mut row = div()
                 .id(("titlebar-tab-cleanup-option", target as usize))
                 .w_full()
-                .h(px(self.tokens.metrics.ui_control_height))
-                .px(px(self.tokens.metrics.ui_control_padding_x * 1.5))
-                .rounded(px(self.tokens.radii.md))
-                .border_1()
-                .border_color(rgb(self.tokens.ui.border))
-                .bg(rgb(self.tokens.ui.bg_elevated))
-                .shadow(oxideterm_gpui_ui::theme_overlay_shadow(&self.tokens))
+                .h(px(28.0))
+                .px(px(self.tokens.spacing.two))
+                .rounded(px(self.tokens.radii.sm))
                 .flex()
                 .items_center()
                 .justify_between()
                 .gap(px(self.tokens.spacing.two))
                 .text_size(px(self.tokens.metrics.ui_text_sm))
-                .text_color(rgb(self.tokens.ui.text))
-                .opacity(if count == 0 { 0.5 } else { 1.0 })
-                .cursor_pointer()
-                .hover(move |row| row.bg(hover_bg))
+                .text_color(text_color)
+                .opacity(if enabled { 1.0 } else { 0.45 })
                 .role(gpui::Role::MenuItem)
                 .aria_label(label.clone())
                 .child(
@@ -344,37 +380,53 @@ impl WorkspaceApp {
                         .flex()
                         .items_center()
                         .gap(px(self.tokens.spacing.two))
-                        .child(Self::render_lucide_icon(
-                            icon,
-                            14.0,
-                            rgb(self.tokens.ui.text_muted),
-                        ))
+                        .child(Self::render_lucide_icon(icon, 14.0, icon_color))
                         .child(div().flex_1().min_w(px(0.0)).truncate().child(label)),
                 )
                 .child(
                     div()
                         .flex_none()
+                        .min_w(px(20.0))
+                        .h(px(18.0))
+                        .px(px(6.0))
+                        .rounded_full()
+                        .bg(badge_bg)
+                        .flex()
+                        .items_center()
+                        .justify_center()
                         .text_size(px(self.tokens.metrics.ui_text_xs))
-                        .text_color(rgb(self.tokens.ui.text_muted))
+                        .text_color(if destructive {
+                            rgb(self.tokens.ui.error)
+                        } else {
+                            rgb(self.tokens.ui.text_muted)
+                        })
                         .child(count.to_string()),
-                )
-                .on_a11y_action(gpui::AccessibleAction::Click, move |_, window, cx| {
-                    let _ = workspace.update(cx, |this, cx| {
-                        this.cleanup_tabs(target, window, cx);
-                    });
-                })
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, window, cx| {
-                        this.cleanup_tabs(target, window, cx);
-                        cx.stop_propagation();
-                    }),
                 );
 
-            list = list.child(pill);
+            if enabled {
+                row = row
+                    .cursor_pointer()
+                    .hover(move |item| item.bg(hover_bg))
+                    .on_a11y_action(gpui::AccessibleAction::Click, move |_, window, cx| {
+                        let _ = workspace.update(cx, |this, cx| {
+                            this.cleanup_tabs(target, window, cx);
+                        });
+                    })
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, window, cx| {
+                            this.cleanup_tabs(target, window, cx);
+                            cx.stop_propagation();
+                        }),
+                    );
+            } else {
+                row = row.cursor_default();
+            }
+
+            popup = popup.child(row);
         }
 
-        let panel = oxideterm_gpui_ui::select::select_event_boundary(list);
+        let panel = oxideterm_gpui_ui::select::select_event_boundary(div().w_full().child(popup));
 
         Some(
             div()

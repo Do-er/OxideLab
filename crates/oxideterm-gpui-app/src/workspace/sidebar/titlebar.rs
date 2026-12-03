@@ -683,6 +683,16 @@ impl WorkspaceApp {
                                 .child(background_count_label),
                         )
                     })
+                    .child(
+                        div()
+                            .flex_none()
+                            .px(px(action_button_padding))
+                            .child(self.render_tab_cleanup_icon_button(
+                                action_button_size,
+                                text_color,
+                                cx,
+                            )),
+                    )
                     .child(self.render_titlebar_page_entries(action_button_size, text_color, cx))
                     .child(
                         oxideterm_gpui_ui::separator::separator(
@@ -694,16 +704,6 @@ impl WorkspaceApp {
                         // title bar into separate bands.
                         .h(px(self.tokens.metrics.titlebar_height / 2.0))
                         .mx(px(action_button_padding)),
-                    )
-                    .child(
-                        div()
-                            .flex_none()
-                            .px(px(action_button_padding))
-                            .child(self.render_tab_cleanup_icon_button(
-                                action_button_size,
-                                text_color,
-                                cx,
-                            )),
                     )
                     .child(
                         div()
