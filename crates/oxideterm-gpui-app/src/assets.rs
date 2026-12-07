@@ -32,6 +32,11 @@ pub(crate) enum LucideIcon {
     ArrowUp,
     ArrowUpDown,
     ArrowUpAZ,
+    Badge,
+    BadgeCheck,
+    BadgeMinus,
+    BadgePercent,
+    BadgeX,
     Bell,
     BookOpen,
     Bot,
@@ -349,6 +354,11 @@ impl LucideIcon {
             Self::ArrowUp => "lucide/arrow-up.svg",
             Self::ArrowUpDown => "lucide/arrow-up-down.svg",
             Self::ArrowUpAZ => "lucide/arrow-up-a-z.svg",
+            Self::Badge => "lucide/badge.svg",
+            Self::BadgeCheck => "lucide/badge-check.svg",
+            Self::BadgeMinus => "lucide/badge-minus.svg",
+            Self::BadgePercent => "lucide/badge-percent.svg",
+            Self::BadgeX => "lucide/badge-x.svg",
             Self::Bell => "lucide/bell.svg",
             Self::BookOpen => "lucide/book-open.svg",
             Self::Bot => "lucide/bot.svg",
@@ -582,6 +592,11 @@ impl AssetSource for NativeAssets {
             "lucide/arrow-up.svg" => ARROW_UP,
             "lucide/arrow-up-down.svg" => ARROW_UP_DOWN,
             "lucide/arrow-up-a-z.svg" => ARROW_UP_A_Z,
+            "lucide/badge.svg" => BADGE,
+            "lucide/badge-check.svg" => BADGE_CHECK,
+            "lucide/badge-minus.svg" => BADGE_MINUS,
+            "lucide/badge-percent.svg" => BADGE_PERCENT,
+            "lucide/badge-x.svg" => BADGE_X,
             "lucide/bell.svg" => BELL,
             "lucide/book-open.svg" => BOOK_OPEN,
             "lucide/bot.svg" => BOT,
@@ -753,6 +768,11 @@ impl AssetSource for NativeAssets {
                 "arrow-up.svg",
                 "arrow-up-down.svg",
                 "arrow-up-a-z.svg",
+                "badge.svg",
+                "badge-check.svg",
+                "badge-minus.svg",
+                "badge-percent.svg",
+                "badge-x.svg",
                 "bell.svg",
                 "book-open.svg",
                 "bot.svg",
@@ -1151,3 +1171,8 @@ const MOON_STAR: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" he
 const SNOWFLAKE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/></svg>"#;
 const PAW_PRINT: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z"/></svg>"#;
 const LOADER_PINWHEEL: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a1 1 0 0 1-10 0 1 1 0 0 0-10 0"/><path d="M7 20.7a1 1 0 1 1 5-8.7 1 1 0 1 0 5-8.6"/><path d="M7 3.3a1 1 0 1 1 5 8.6 1 1 0 1 0 5 8.6"/><circle cx="12" cy="12" r="10"/></svg>"#;
+const BADGE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/></svg>"#;
+const BADGE_CHECK: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m16 9-5.5 5.5L8 12"/></svg>"#;
+const BADGE_MINUS: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><line x1="8" x2="16" y1="12" y2="12"/></svg>"#;
+const BADGE_PERCENT: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/></svg>"#;
+const BADGE_X: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>"#;

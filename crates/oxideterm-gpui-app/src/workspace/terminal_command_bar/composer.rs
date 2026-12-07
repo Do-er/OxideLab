@@ -231,7 +231,8 @@ impl WorkspaceApp {
         &self,
         documents: &[TerminalCommandComposerDocumentSnapshot],
         active_id: TerminalCommandComposerId,
-        actions: AnyElement,
+        leading_actions: AnyElement,
+        trailing_actions: AnyElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut tab_row = div()
@@ -241,28 +242,23 @@ impl WorkspaceApp {
             .flex()
             .flex_row()
             .items_stretch()
-            .justify_center();
+            .justify_center()
+            .child(leading_actions);
         for document in documents {
             let document_id = document.id;
             let active = document_id == active_id;
             let status_icon = match document.status {
-                TerminalCommandComposerStatus::Running => LucideIcon::LoaderCircle,
-                TerminalCommandComposerStatus::Completed => LucideIcon::Check,
-                TerminalCommandComposerStatus::Stopped => LucideIcon::Square,
-                TerminalCommandComposerStatus::Failed => LucideIcon::AlertCircle,
-                TerminalCommandComposerStatus::Idle => LucideIcon::FileText,
+                TerminalCommandComposerStatus::Running => LucideIcon::BadgePercent,
+                TerminalCommandComposerStatus::Completed => LucideIcon::BadgeCheck,
+                TerminalCommandComposerStatus::Stopped => LucideIcon::BadgeMinus,
+                TerminalCommandComposerStatus::Failed => LucideIcon::BadgeX,
+                TerminalCommandComposerStatus::Idle => LucideIcon::Badge,
             };
             let foreground = if active {
                 rgb(self.tokens.ui.accent)
             } else {
                 rgb(self.tokens.ui.text_muted)
             };
-            let tooltip_id = format!("terminal-command-composer-task-{}", document_id.0);
-            let tooltip_label = format!(
-                "{} {}",
-                self.i18n.t("terminal.composer.task"),
-                document_id.0
-            );
             tab_row = tab_row.child(
                 div()
                     .id(("terminal-command-composer-task", document_id.0 as usize))
@@ -289,23 +285,6 @@ impl WorkspaceApp {
                     .hover(|tab| tab.bg(rgb(self.tokens.ui.bg_hover)))
                     .child(Self::render_lucide_icon(status_icon, 12.0, foreground))
                     .child(document_id.0.to_string())
-                    .on_mouse_move({
-                        let tooltip_id = tooltip_id.clone();
-                        cx.listener(move |this, event: &MouseMoveEvent, _window, cx| {
-                            this.queue_workspace_tooltip(
-                                tooltip_id.clone(),
-                                tooltip_label.clone(),
-                                f32::from(event.position.x) + 12.0,
-                                f32::from(event.position.y) + 16.0,
-                                cx,
-                            );
-                        })
-                    })
-                    .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
-                        if !*hovered {
-                            this.clear_workspace_tooltip(&tooltip_id, cx);
-                        }
-                    }))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _event, window, cx| {
@@ -324,7 +303,7 @@ impl WorkspaceApp {
             .flex_1()
             .min_w(px(0.0))
             .overflow_x_scrollbar()
-            .child(tab_row.child(actions))
+            .child(tab_row.child(trailing_actions))
             .into_any_element()
     }
 
@@ -342,22 +321,37 @@ impl WorkspaceApp {
         };
         let running = snapshot.status == TerminalCommandComposerStatus::Running;
 
-        let left_controls = div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .child(self.terminal_composer_run_button(document_id, running, cx))
-            .child(self.terminal_composer_save_button(document_id, cx));
-
         let (task_documents, active_task_id) = {
             let composer = self.terminal_command_composer.read(cx);
             (composer.document_snapshots(), composer.active_document_id())
         };
-        // Task actions sit inside the centered tab row, immediately after the
-        // last label, so they keep their distance from the labels regardless
-        // of how wide the row grows.
-        let task_actions = div()
+        // Task actions sit on both sides of the centered tab row:
+        // [Save] [Remove] [Tabs...] [Add] [Start].
+        let leading_task_actions = div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .pr(px(4.0))
+            .child(self.terminal_composer_save_button(document_id, cx))
+            .child(self.terminal_command_capsule_button(
+                LucideIcon::X,
+                rgb(self.tokens.ui.text_muted),
+                documents_len <= 1,
+                "terminal-command-composer-remove",
+                self.i18n.t("terminal.composer.remove_task"),
+                move |this, _event, window, cx| {
+                    this.terminal_command_composer.update(cx, |composer, cx| {
+                        composer.remove_document(document_id, cx);
+                    });
+                    let next_id = this.terminal_command_composer.read(cx).active_document_id();
+                    this.focus_terminal_command_composer_editor(next_id, window, cx);
+                    cx.stop_propagation();
+                },
+                cx,
+            ))
+            .into_any_element();
+        let trailing_task_actions = div()
             .flex_none()
             .flex()
             .items_center()
@@ -378,27 +372,13 @@ impl WorkspaceApp {
                 },
                 cx,
             ))
-            .child(self.terminal_command_capsule_button(
-                LucideIcon::X,
-                rgb(self.tokens.ui.text_muted),
-                documents_len <= 1,
-                "terminal-command-composer-remove",
-                self.i18n.t("terminal.composer.remove_task"),
-                move |this, _event, window, cx| {
-                    this.terminal_command_composer.update(cx, |composer, cx| {
-                        composer.remove_document(document_id, cx);
-                    });
-                    let next_id = this.terminal_command_composer.read(cx).active_document_id();
-                    this.focus_terminal_command_composer_editor(next_id, window, cx);
-                    cx.stop_propagation();
-                },
-                cx,
-            ))
+            .child(self.terminal_composer_run_button(document_id, running, cx))
             .into_any_element();
         let task_section = self.render_terminal_command_composer_tabs(
             &task_documents,
             active_task_id,
-            task_actions,
+            leading_task_actions,
+            trailing_task_actions,
             cx,
         );
 
@@ -444,7 +424,6 @@ impl WorkspaceApp {
                     .items_center()
                     .justify_between()
                     .gap(px(6.0))
-                    .child(left_controls)
                     .child(task_section)
                     .child(right_controls),
             )
@@ -454,6 +433,7 @@ impl WorkspaceApp {
     pub(super) fn render_terminal_composer_bar_status(
         &self,
         snapshot: &TerminalCommandComposerDocumentSnapshot,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         if snapshot.status == TerminalCommandComposerStatus::Idle {
             return div().into_any_element();
@@ -465,6 +445,15 @@ impl WorkspaceApp {
             TerminalCommandComposerStatus::Stopped => rgb(self.tokens.ui.warning),
             TerminalCommandComposerStatus::Idle => rgb(self.tokens.ui.text_muted),
         };
+        let status_icon = match snapshot.status {
+            TerminalCommandComposerStatus::Running => LucideIcon::BadgePercent,
+            TerminalCommandComposerStatus::Completed => LucideIcon::BadgeCheck,
+            TerminalCommandComposerStatus::Stopped => LucideIcon::BadgeMinus,
+            TerminalCommandComposerStatus::Failed => LucideIcon::BadgeX,
+            TerminalCommandComposerStatus::Idle => LucideIcon::FileText,
+        };
+        let status_label = self.terminal_command_composer_status_label(snapshot);
+        let tooltip_id = "terminal-command-composer-bar-status";
         let mut status_group = semantic_surface(
             &self.tokens,
             SurfaceOptions::new(SurfaceKind::InsetGroup)
@@ -472,18 +461,33 @@ impl WorkspaceApp {
                 .has_background_image(self.window_background_preferences().is_some()),
         )
         .min_w(px(0.0))
-        .h(px(20.0))
-        .px(px(7.0))
+        .h(px(26.0))
+        .px(px(8.0))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(px(6.0))
         .child(
             div()
+                .id(tooltip_id)
                 .flex_none()
-                .text_size(px(10.0))
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .text_color(status_color)
-                .child(self.terminal_command_composer_status_label(snapshot)),
+                .flex()
+                .items_center()
+                .justify_center()
+                .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _window, cx| {
+                    this.queue_workspace_tooltip(
+                        tooltip_id.to_string(),
+                        status_label.clone(),
+                        f32::from(event.position.x) + 12.0,
+                        f32::from(event.position.y) + 16.0,
+                        cx,
+                    );
+                }))
+                .on_hover(cx.listener(move |this, hovered: &bool, _window, cx| {
+                    if !*hovered {
+                        this.clear_workspace_tooltip(tooltip_id, cx);
+                    }
+                }))
+                .child(Self::render_lucide_icon(status_icon, 14.0, status_color)),
         );
         if snapshot.status != TerminalCommandComposerStatus::Failed {
             status_group = status_group
@@ -1170,20 +1174,17 @@ impl WorkspaceApp {
             .flex()
             .items_center()
             .gap(px(3.0))
+            .text_size(px(10.0))
+            .child(div().text_color(rgb(self.tokens.ui.text_muted)).child(label))
             .child(
                 div()
-                    .text_size(px(10.0))
-                    .text_color(rgb(self.tokens.ui.text_muted))
-                    .child(label),
-            )
-            .child(
-                monospace_datum(
-                    &self.tokens,
-                    value.to_string(),
-                    Some(settings_mono_font_family(self.settings_store.settings())),
-                    MonospaceDatumOptions::new(tone).text_size(10.0).strong(),
-                )
-                .whitespace_nowrap(),
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(rgb(oxideterm_gpui_ui::monospace_datum_color(
+                        &self.tokens,
+                        tone,
+                    )))
+                    .whitespace_nowrap()
+                    .child(value.to_string()),
             )
             .into_any_element()
     }
@@ -1562,34 +1563,19 @@ impl WorkspaceApp {
         document_id: TerminalCommandComposerId,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = self.tokens.ui;
-        let label = self.i18n.t("terminal.quick_commands.save");
-        div()
-            .h(px(24.0))
-            .w(px(52.0))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(self.tokens.radii.sm))
-            .border_1()
-            .border_color(rgba((theme.border << 8) | 0x80))
-            .bg(rgba((theme.bg << 8) | 0x60))
-            .text_size(px(self.tokens.metrics.ui_text_xs))
-            .font_weight(gpui::FontWeight::MEDIUM)
-            .text_color(rgb(theme.text))
-            .cursor_pointer()
-            .hover(move |button| button.bg(rgba((theme.bg_hover << 8) | 0x80)))
-            .child(div().min_w_0().truncate().child(label))
-            .id("terminal-composer-save-button")
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _event, window, cx| {
-                    this.save_composer_document_to_quick_command(document_id, window, cx);
-                    cx.stop_propagation();
-                }),
-            )
-            .into_any_element()
+        self.terminal_command_capsule_button(
+            LucideIcon::Star,
+            rgb(self.tokens.ui.text_muted),
+            false,
+            "terminal-composer-save-button",
+            self.i18n.t("terminal.quick_commands.save"),
+            move |this, _event, window, cx| {
+                this.save_composer_document_to_quick_command(document_id, window, cx);
+                cx.stop_propagation();
+            },
+            cx,
+        )
+        .into_any_element()
     }
 
     pub(in crate::workspace) fn save_composer_document_to_quick_command(
@@ -1965,7 +1951,7 @@ impl WorkspaceApp {
         let command_bar_enabled = terminal_settings.command_bar.enabled;
         let font_family = settings_mono_font_family(self.settings_store.settings()).to_string();
         let font_size = terminal_settings.font_size as f32;
-        let line_height = terminal_settings.line_height as f32;
+        let line_height = terminal_settings.resolved_ide_line_height() as f32;
         let tokens = self.tokens;
         let background_active = self.window_background_preferences().is_some();
         self.terminal_command_composer.update(cx, |composer, cx| {

@@ -282,7 +282,7 @@ impl WorkspaceApp {
                                 mid.child(self.render_terminal_composer_bar_targets(cx))
                             })
                             .when_some(composer_snapshot, |mid, snapshot| {
-                                mid.child(self.render_terminal_composer_bar_status(&snapshot))
+                                mid.child(self.render_terminal_composer_bar_status(&snapshot, cx))
                             }),
                     )
                     .child(
