@@ -126,6 +126,10 @@ impl SftpWorkspaceEntity {
         self.set_remote_load_state(state);
     }
 
+    fn take_remote_load_force_retry(&mut self) -> bool {
+        std::mem::take(&mut self.remote_load_force_retry)
+    }
+
     fn start_remote_load(
         &mut self,
         surface_id: SftpSurfaceId,
@@ -273,6 +277,7 @@ impl SftpWorkspaceEntity {
         session_id: String,
         path: String,
         result: Result<RemoteSftpListing, String>,
+        scp_supported: Option<bool>,
         cx: &mut Context<Self>,
     ) -> SftpRemoteListOutcome {
         self.set_remote_load_state(self.remote_load_state().complete());
@@ -327,7 +332,14 @@ impl SftpWorkspaceEntity {
                 }
             }
             Err(error) => {
-                if oxideterm_sftp::error_should_retry_initialization(&error)
+                if oxideterm_sftp::error_is_sftp_subsystem_unavailable(&error) {
+                    self.remote_load_retry_count = 0;
+                    self.remote_load_retry_task = None;
+                    self.init_error = Some(SftpViewError::SubsystemUnavailable {
+                        message: error,
+                        scp_supported,
+                    });
+                } else if oxideterm_sftp::error_should_retry_initialization(&error)
                     && self.remote_load_retry_count < 3
                 {
                     self.remote_load_retry_count += 1;
@@ -436,6 +448,7 @@ impl SftpWorkspaceEntity {
                 session_id,
                 path,
                 result,
+                scp_supported,
             } => {
                 let outcome = self.apply_remote_list(
                     surface_id,
@@ -444,6 +457,7 @@ impl SftpWorkspaceEntity {
                     session_id,
                     path,
                     result,
+                    scp_supported,
                     cx,
                 );
                 if let Some((remote_id, session_id, cwd)) = outcome.bind_session {
@@ -1511,12 +1525,13 @@ impl WorkspaceApp {
         if !self.sftp_surface_is_visible(surface_id, &remote_id, cx) {
             return false;
         }
-        let Some((path, view_generation, audit_request)) =
+        let Some((path, view_generation, audit_request, force_retry)) =
             self.sftp_view().update(cx, |sftp, _cx| {
                 sftp.start_remote_load(surface_id, &remote_id)
                     .map(|(path, view_generation)| {
                         let audit_request = sftp.take_remote_browse_request(&remote_id, &path);
-                        (path, view_generation, audit_request)
+                        let force_retry = sftp.take_remote_load_force_retry();
+                        (path, view_generation, audit_request, force_retry)
                     })
             })
         else {
@@ -1529,6 +1544,7 @@ impl WorkspaceApp {
             path,
             view_generation,
             audit_request,
+            force_retry,
             delivery,
         );
         true
@@ -1541,10 +1557,12 @@ impl WorkspaceApp {
         path: String,
         view_generation: u64,
         audit_request: Option<oxideterm_audit::AuditContext>,
+        force_retry: bool,
         tx: delivery::ActiveDeliverySender<SftpWorkerResult>,
     ) {
         let session_id = format!("{}:sftp", remote_id.storage_key());
         let runtime = self.forwarding_runtime.clone();
+        let transfer_manager = self.sftp_transfer_manager.clone();
         let Some(backend) = self.sftp_remote_backend(&remote_id) else {
             if let Some(context) = audit_request {
                 context
@@ -1567,17 +1585,15 @@ impl WorkspaceApp {
                 session_id,
                 path,
                 result: Err("SFTP endpoint is no longer available".to_string()),
+                scp_supported: None,
             });
             return;
         };
-        if !matches!(&backend, SftpRemoteBackend::Ftp { .. }) {
-            let owner_backend = backend.clone();
-            runtime.spawn(async move {
-                // The visible surface creates one shared SFTP channel through its explicit owner.
-                let _ = owner_backend.acquire_sftp().await;
-            });
-        }
         runtime.spawn(async move {
+            if force_retry {
+                // Explicit user retry clears any cached subsystem-unavailable state.
+                backend.invalidate_sftp().await;
+            }
             let audit_context = audit_request.map(|request| {
                 let owner = match &backend {
                     SftpRemoteBackend::Node {
@@ -1609,7 +1625,7 @@ impl WorkspaceApp {
                 "file_browse",
                 Some(&path),
             );
-            let task = load_remote_sftp_listing(backend, &path);
+            let task = load_remote_sftp_listing(backend.clone(), &path);
             let result = if let Some(context) = audit_context {
                 context.scope(task).await
             } else {
@@ -1619,6 +1635,20 @@ impl WorkspaceApp {
                 audit.summary(&format!("path={path}; entries={}", listing.files.len()));
             }
             audit.result(&result);
+            let scp_supported = match &result {
+                Ok(_) => {
+                    if !matches!(&backend, SftpRemoteBackend::Ftp { .. }) {
+                        // Establish the shared SFTP owner only after listing confirms SFTP works,
+                        // avoiding two concurrent subsystem requests on constrained embedded hosts.
+                        let _ = backend.acquire_sftp().await;
+                    }
+                    None
+                }
+                Err(error) if oxideterm_sftp::error_is_sftp_subsystem_unavailable(error) => {
+                    backend.probe_scp_support(&transfer_manager).await
+                }
+                Err(_) => None,
+            };
             let _ = tx.send(SftpWorkerResult::RemoteList {
                 surface_id,
                 remote_id,
@@ -1626,6 +1656,7 @@ impl WorkspaceApp {
                 session_id,
                 path,
                 result,
+                scp_supported,
             });
         });
     }
@@ -1679,8 +1710,11 @@ impl WorkspaceApp {
                     path,
                     view_generation,
                 } => {
-                    let audit_request = self.sftp_view().update(cx, |sftp, _cx| {
-                        sftp.take_remote_browse_request(&remote_id, &path)
+                    let (audit_request, force_retry) = self.sftp_view().update(cx, |sftp, _cx| {
+                        (
+                            sftp.take_remote_browse_request(&remote_id, &path),
+                            sftp.take_remote_load_force_retry(),
+                        )
                     });
                     self.spawn_sftp_remote_load(
                         surface_id,
@@ -1688,6 +1722,7 @@ impl WorkspaceApp {
                         path,
                         view_generation,
                         audit_request,
+                        force_retry,
                         delivery.clone(),
                     );
                 }

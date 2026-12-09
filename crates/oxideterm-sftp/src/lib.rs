@@ -41,8 +41,8 @@ pub use progress::{
 };
 pub use retry::{
     RetryConfig, calculate_backoff, error_is_auth_failure, error_is_connection_unavailable,
-    error_is_not_found, error_is_permission_denied, error_should_retry_initialization,
-    is_retryable_error,
+    error_is_not_found, error_is_permission_denied, error_is_sftp_subsystem_unavailable,
+    error_should_retry_initialization, is_retryable_error,
 };
 pub use russh_sftp::path::display as display_remote_path;
 pub use scp::{

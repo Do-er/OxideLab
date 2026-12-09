@@ -51,6 +51,8 @@ const SFTP_UPLOAD_MAX_REQUESTS: usize = 64;
 // 64 requests need roughly 16 MiB to avoid an artificial byte-window bottleneck.
 const SFTP_SINGLE_FILE_MAX_INFLIGHT_BYTES: usize = 16 * 1024 * 1024;
 const SFTP_PROGRESS_PERSIST_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
+const SFTP_INIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const SFTP_CHANNEL_CLOSE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
 
 pub trait SftpChannelOpener: Clone + Send + Sync + 'static {
     fn audit_context(&self) -> Option<oxideterm_audit::AuditContext> {

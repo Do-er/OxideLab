@@ -36,7 +36,9 @@ use crate::{
 };
 
 const SCP_STREAM_CHUNK_SIZE: usize = 256 * 1024;
+const SCP_EXEC_OPEN_TIMEOUT: Duration = Duration::from_secs(5);
 const SCP_EXEC_EXIT_TIMEOUT: Duration = Duration::from_secs(15);
+const SCP_CHANNEL_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 const SCP_MAX_DIRECTORY_DEPTH: usize = 128;
 const SCP_MAX_DIRECTORY_ENTRIES: u64 = 1_000_000;
 
@@ -812,11 +814,16 @@ async fn run_exec_exit0<O>(opener: &O, command: &str) -> bool
 where
     O: SftpExecChannelOpener,
 {
-    let Ok(mut channel) = opener.open_exec_channel().await else {
+    let Ok(Ok(mut channel)) =
+        tokio::time::timeout(SCP_EXEC_OPEN_TIMEOUT, opener.open_exec_channel()).await
+    else {
         return false;
     };
-    if channel.exec(true, command).await.is_err() {
-        let _ = channel.close().await;
+    if !matches!(
+        tokio::time::timeout(SCP_EXEC_OPEN_TIMEOUT, channel.exec(true, command)).await,
+        Ok(Ok(()))
+    ) {
+        let _ = tokio::time::timeout(SCP_CHANNEL_CLOSE_TIMEOUT, channel.close()).await;
         return false;
     }
     let result = tokio::time::timeout(SCP_EXEC_EXIT_TIMEOUT, async {
@@ -834,7 +841,7 @@ where
     })
     .await
     .unwrap_or(false);
-    let _ = channel.close().await;
+    let _ = tokio::time::timeout(SCP_CHANNEL_CLOSE_TIMEOUT, channel.close()).await;
     result
 }
 

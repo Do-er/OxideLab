@@ -229,6 +229,9 @@ enum SharedSftpState {
         generation: u64,
     },
     Ready(Arc<Mutex<SftpSession>>),
+    // Cached per connection generation so unsupported hosts fail fast until
+    // an explicit retry or reconnect invalidates the SFTP generation.
+    Unavailable(String),
 }
 
 impl fmt::Debug for SharedSftpState {
@@ -240,6 +243,10 @@ impl fmt::Debug for SharedSftpState {
                 .field("generation", generation)
                 .finish(),
             Self::Ready(_) => formatter.write_str("Ready(<sftp-session>)"),
+            Self::Unavailable(reason) => formatter
+                .debug_tuple("Unavailable")
+                .field(reason)
+                .finish(),
         }
     }
 }
@@ -672,7 +679,9 @@ impl SshConnectionHandle {
         let mut guard = self.entry.sftp.lock().await;
         match std::mem::replace(&mut *guard, SharedSftpState::Empty) {
             SharedSftpState::Initializing { notify, .. } => notify.notify_waiters(),
-            SharedSftpState::Empty | SharedSftpState::Ready(_) => {}
+            SharedSftpState::Empty
+            | SharedSftpState::Ready(_)
+            | SharedSftpState::Unavailable(_) => {}
         }
         *self.entry.sftp_state.write() = SftpSessionState::default();
         self.entry.touch();
@@ -694,7 +703,9 @@ impl SshConnectionHandle {
         }
         match &*guard {
             SharedSftpState::Ready(session) => Some(Arc::clone(session)),
-            SharedSftpState::Empty | SharedSftpState::Initializing { .. } => None,
+            SharedSftpState::Empty
+            | SharedSftpState::Initializing { .. }
+            | SharedSftpState::Unavailable(_) => None,
         }
     }
 
@@ -719,6 +730,9 @@ impl SshConnectionHandle {
                         });
                     }
                     SharedSftpState::Initializing { notify, .. } => Some(notify.clone()),
+                    SharedSftpState::Unavailable(reason) => {
+                        return Err(SftpError::SubsystemNotAvailable(reason.clone()));
+                    }
                     SharedSftpState::Empty => {
                         let generation = self.entry.sftp_generation.load(Ordering::Acquire);
                         let notify = Arc::new(Notify::new());
@@ -779,13 +793,21 @@ impl SshConnectionHandle {
                             *guard = SharedSftpState::Empty;
                             continue;
                         }
-                        SharedSftpState::Empty => continue,
+                        SharedSftpState::Empty | SharedSftpState::Unavailable(_) => continue,
                     }
                 }
                 Err(error) => {
-                    if let SharedSftpState::Initializing { notify, .. } = &*guard {
+                    if let SharedSftpState::Initializing { notify, generation } = &*guard {
                         let notify = notify.clone();
-                        *guard = SharedSftpState::Empty;
+                        let same_generation =
+                            *generation == self.entry.sftp_generation.load(Ordering::Acquire);
+                        *guard = if same_generation
+                            && matches!(&error, SftpError::SubsystemNotAvailable(_))
+                        {
+                            SharedSftpState::Unavailable(error.to_string())
+                        } else {
+                            SharedSftpState::Empty
+                        };
                         notify.notify_waiters();
                     }
                     return Err(error);
@@ -796,6 +818,12 @@ impl SshConnectionHandle {
 
     pub async fn acquire_transfer_sftp(&self) -> Result<SftpSession, SftpError> {
         let generation = self.entry.sftp_generation.load(Ordering::Acquire);
+        {
+            let guard = self.entry.sftp.lock().await;
+            if let SharedSftpState::Unavailable(reason) = &*guard {
+                return Err(SftpError::SubsystemNotAvailable(reason.clone()));
+            }
+        }
         for attempt in 0..6 {
             match self.create_sftp_session().await {
                 Ok(session) => {
@@ -837,6 +865,15 @@ impl SshConnectionHandle {
                     // reaches sshd asynchronously; retry only rejected opens, never writes.
                     sleep(Duration::from_millis(20 << attempt)).await;
                 }
+                Err(error @ SftpError::SubsystemNotAvailable(_)) => {
+                    let mut guard = self.entry.sftp.lock().await;
+                    if generation == self.entry.sftp_generation.load(Ordering::Acquire)
+                        && matches!(&*guard, SharedSftpState::Empty)
+                    {
+                        *guard = SharedSftpState::Unavailable(error.to_string());
+                    }
+                    return Err(error);
+                }
                 Err(error) => return Err(error),
             }
         }
@@ -864,7 +901,7 @@ impl SshConnectionHandle {
                 notify.notify_waiters();
                 true
             }
-            SharedSftpState::Ready(_) => true,
+            SharedSftpState::Ready(_) | SharedSftpState::Unavailable(_) => true,
         };
         if had_sftp {
             *self.entry.sftp_state.write() = SftpSessionState::default();

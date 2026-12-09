@@ -417,6 +417,18 @@ impl SftpTransferManager {
             .await
     }
 
+    pub async fn probe_scp_capabilities_for_connection<O>(
+        &self,
+        connection_id: &str,
+        opener: &O,
+    ) -> ScpCapabilities
+    where
+        O: SftpExecChannelOpener,
+    {
+        self.cached_scp_capabilities(connection_id, || probe_scp_capabilities(opener))
+            .await
+    }
+
     async fn cached_scp_capabilities<F, Fut>(
         &self,
         connection_id: &str,

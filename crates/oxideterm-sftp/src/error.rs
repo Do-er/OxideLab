@@ -52,10 +52,7 @@ impl SftpError {
 
     pub fn is_channel_recoverable(&self) -> bool {
         match self {
-            Self::ChannelError(_)
-            | Self::ChannelOpenRejected(_)
-            | Self::ProtocolError(_)
-            | Self::SubsystemNotAvailable(_) => true,
+            Self::ChannelError(_) | Self::ChannelOpenRejected(_) | Self::ProtocolError(_) => true,
             Self::IoError(error) => matches!(
                 error.kind(),
                 std::io::ErrorKind::ConnectionReset
@@ -64,7 +61,8 @@ impl SftpError {
                     | std::io::ErrorKind::TimedOut
                     | std::io::ErrorKind::UnexpectedEof
             ),
-            Self::PermissionDenied(_)
+            Self::SubsystemNotAvailable(_)
+            | Self::PermissionDenied(_)
             | Self::FileNotFound(_)
             | Self::DirectoryNotFound(_)
             | Self::InvalidPath(_)

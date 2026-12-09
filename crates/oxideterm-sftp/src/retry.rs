@@ -70,12 +70,30 @@ pub fn error_is_connection_unavailable(error: &str) -> bool {
     .any(|needle| lower.contains(needle))
 }
 
+/// Returns whether the error indicates the remote host does not support SFTP.
+pub fn error_is_sftp_subsystem_unavailable(error: &str) -> bool {
+    if error_is_connection_unavailable(error) {
+        return false;
+    }
+    let lower = error.to_ascii_lowercase();
+    [
+        "sftp subsystem not available",
+        "failed to request sftp subsystem",
+        "timed out waiting for sftp subsystem response",
+        "timed out waiting for sftp protocol handshake",
+        "timed out waiting for sftp initial directory",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
 /// Returns whether initialization can be retried while the node owner reconnects.
 pub fn error_should_retry_initialization(error: &str) -> bool {
     let lower = error.to_ascii_lowercase();
     if error_is_auth_failure(error)
         || error_is_permission_denied(error)
         || error_is_not_found(error)
+        || error_is_sftp_subsystem_unavailable(error)
     {
         return false;
     }
@@ -163,6 +181,14 @@ mod classification_tests {
             "Permission denied: /root"
         ));
         assert!(!error_should_retry_initialization("authentication failed"));
+        for error in [
+            "SFTP subsystem not available: Failed to request SFTP subsystem: channel request failed",
+            "SFTP subsystem not available: Timed out waiting for SFTP subsystem response",
+            "SFTP subsystem not available: Timed out waiting for SFTP protocol handshake",
+        ] {
+            assert!(error_is_sftp_subsystem_unavailable(error), "{error}");
+            assert!(!error_should_retry_initialization(error), "{error}");
+        }
         for error in [
             "No such file: /tmp/missing",
             "Directory not found: /home/me/missing",

@@ -8,10 +8,64 @@ impl WorkspaceApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let ui = self.sftp_ui_metrics();
-        let (label, message) = match error {
-            SftpViewError::Operation(message) => ("sftp.errors.connection_sync", message),
-            SftpViewError::Directory(message) => ("sftp.errors.directory_load_failed", message),
+        let (text, show_scp_download) = match error {
+            SftpViewError::Operation(message) => (
+                self.i18n
+                    .t("sftp.errors.connection_sync")
+                    .replace("{{error}}", message),
+                true,
+            ),
+            SftpViewError::Directory(message) => (
+                self.i18n
+                    .t("sftp.errors.directory_load_failed")
+                    .replace("{{error}}", message),
+                true,
+            ),
+            SftpViewError::SubsystemUnavailable {
+                message,
+                scp_supported,
+            } => match scp_supported {
+                Some(true) => (self.i18n.t("sftp.errors.sftp_unavailable_scp_ready"), true),
+                Some(false) => (self.i18n.t("sftp.errors.transfer_protocol_unavailable"), false),
+                None => (
+                    self.i18n
+                        .t("sftp.errors.connection_sync")
+                        .replace("{{error}}", message),
+                    true,
+                ),
+            },
         };
+        let mut actions = div().flex().items_center().gap(px(6.0));
+        if show_scp_download {
+            actions = actions.child(self.render_sftp_text_button(
+                self.i18n.t("sftp.scp.download_path"),
+                false,
+                self.sftp_listener(cx, |this, _event, _window, cx| {
+                    this.queue_quick_scp_download(cx);
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            ));
+        }
+        actions = actions.child(self.render_sftp_text_button(
+            self.i18n.t("sftp.preview.retry"),
+            false,
+            self.sftp_listener(cx, |this, _event, _window, cx| {
+                this.sftp_view().update(cx, |sftp, cx| {
+                    sftp.init_error = None;
+                    sftp.remote_load_force_retry = true;
+                    cx.notify();
+                });
+                if let Some(node_id) = this.visible_sftp_node_id(cx) {
+                    // Retry asks the node owner to rebuild SFTP; SCP remains an
+                    // explicit compatibility action beside this control.
+                    this.ensure_node_connection_started(&node_id, cx);
+                }
+                this.request_sftp_remote_load(cx);
+                cx.stop_propagation();
+                cx.notify();
+            }),
+        ));
         div()
             .flex()
             .items_center()
@@ -27,43 +81,11 @@ impl WorkspaceApp {
             .child(self.render_selectable_text_scoped(
                 "sftp-init-error",
                 (),
-                self.i18n.t(label).replace("{{error}}", message),
+                text,
                 self.tokens.ui.text,
                 cx,
             ))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .child(self.render_sftp_text_button(
-                        self.i18n.t("sftp.scp.download_path"),
-                        false,
-                        self.sftp_listener(cx, |this, _event, _window, cx| {
-                            this.queue_quick_scp_download(cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }),
-                    ))
-                    .child(self.render_sftp_text_button(
-                        self.i18n.t("sftp.preview.retry"),
-                        false,
-                        self.sftp_listener(cx, |this, _event, _window, cx| {
-                            this.sftp_view().update(cx, |sftp, cx| {
-                                sftp.init_error = None;
-                                cx.notify();
-                            });
-                            if let Some(node_id) = this.visible_sftp_node_id(cx) {
-                                // Retry asks the node owner to rebuild SFTP; SCP remains an
-                                // explicit compatibility action beside this control.
-                                this.ensure_node_connection_started(&node_id, cx);
-                            }
-                            this.request_sftp_remote_load(cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }),
-                    )),
-            )
+            .child(actions)
             .into_any_element()
     }
 

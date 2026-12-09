@@ -404,6 +404,44 @@ impl SftpRemoteBackend {
         }
     }
 
+    async fn invalidate_sftp(&self) {
+        match self {
+            Self::Ftp { .. } => {}
+            Self::Standalone { handle } => {
+                let _ = handle.invalidate_sftp().await;
+            }
+            Self::Node {
+                router,
+                node_id,
+                channel_strategy,
+                dedicated_slot,
+                ..
+            } => {
+                if channel_strategy.requires_dedicated_consumers() {
+                    let slot = dedicated_slot.lock().await;
+                    if let Some(lease) = slot.as_ref() {
+                        let _ = lease.handle().invalidate_sftp().await;
+                    }
+                } else if let Ok(resolved) = router.resolve_connection(node_id).await {
+                    let _ = resolved.handle.invalidate_sftp().await;
+                }
+            }
+        }
+    }
+
+    async fn probe_scp_support(&self, manager: &SftpTransferManager) -> Option<bool> {
+        if matches!(self, Self::Ftp { .. }) {
+            return None;
+        }
+        let handle = self.resolve_connection().await.ok()?;
+        Some(
+            manager
+                .probe_scp_capabilities_for_connection(handle.connection_id(), &handle)
+                .await
+                .supports_scp,
+        )
+    }
+
     async fn acquire_sftp(&self) -> Result<Arc<tokio::sync::Mutex<SftpSession>>, String> {
         match self {
             Self::Ftp { .. } => Err("FTP does not provide an SFTP subsystem".into()),
@@ -490,6 +528,7 @@ pub(super) enum SftpWorkerResult {
         session_id: String,
         path: String,
         result: Result<RemoteSftpListing, String>,
+        scp_supported: Option<bool>,
     },
     PairPrimaryList {
         surface_id: SftpSurfaceId,
@@ -1060,6 +1099,7 @@ pub(super) struct SftpWorkspaceEntity {
     remote_loading: bool,
     remote_load_pending: bool,
     remote_load_inflight: bool,
+    remote_load_force_retry: bool,
     remote_load_retry_count: u8,
     remote_load_retry_task: Option<Task<()>>,
     remote_browse_request: Option<(SftpRemoteId, String, oxideterm_audit::AuditContext)>,
@@ -1188,6 +1228,7 @@ impl Default for SftpWorkspaceEntity {
             remote_loading: false,
             remote_load_pending: false,
             remote_load_inflight: false,
+            remote_load_force_retry: false,
             remote_load_retry_count: 0,
             remote_load_retry_task: None,
             remote_browse_request: None,
@@ -1836,6 +1877,7 @@ mod entity_delivery_tests {
                         cwd: path.into(),
                         files: vec![file_entry(name)],
                     }),
+                    scp_supported: None,
                 })
                 .unwrap();
             cx.run_until_parked();
@@ -1897,6 +1939,7 @@ mod entity_delivery_tests {
                     cwd: "/stale".to_string(),
                     files: Vec::new(),
                 }),
+                scp_supported: None,
             })
             .expect("stale SFTP delivery");
         cx.run_until_parked();
@@ -1932,6 +1975,7 @@ mod entity_delivery_tests {
                     cwd: "/root".to_string(),
                     files: Vec::new(),
                 }),
+                scp_supported: None,
             })
             .expect("inflight SFTP directory delivery");
         cx.run_until_parked();
@@ -1986,6 +2030,10 @@ mod actions;
 enum SftpViewError {
     Operation(String),
     Directory(String),
+    SubsystemUnavailable {
+        message: String,
+        scp_supported: Option<bool>,
+    },
 }
 
 mod controls;

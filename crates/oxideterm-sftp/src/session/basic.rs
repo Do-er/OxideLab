@@ -21,9 +21,13 @@ impl SftpSession {
             Box::pin(async move { connection.open_sftp_channel().await })
         });
         let sftp = open_russh_sftp_session(&channel_factory).await?;
-        let cwd = sftp
-            .canonicalize(".")
+        let cwd = tokio::time::timeout(SFTP_INIT_TIMEOUT, sftp.canonicalize("."))
             .await
+            .map_err(|_| {
+                SftpError::SubsystemNotAvailable(
+                    "Timed out waiting for SFTP initial directory".to_string(),
+                )
+            })?
             .map_err(|error| SftpError::ProtocolError(error.to_string()))?;
         info!("SFTP subsystem opened for session {session_id}");
         Ok(Self {
@@ -486,13 +490,28 @@ impl SftpSession {
 async fn open_russh_sftp_session(
     channel_factory: &SftpChannelFactory,
 ) -> Result<RusshSftpSession, SftpError> {
-    let channel = channel_factory().await?;
-    channel
-        .request_subsystem(true, "sftp")
+    let channel = tokio::time::timeout(SFTP_INIT_TIMEOUT, channel_factory())
         .await
-        .map_err(|error| {
-            SftpError::SubsystemNotAvailable(format!("Failed to request SFTP subsystem: {error}"))
-        })?;
+        .map_err(|_| {
+            SftpError::ChannelError(
+                "Timed out waiting to open SSH session channel for SFTP".to_string(),
+            )
+        })??;
+    match tokio::time::timeout(SFTP_INIT_TIMEOUT, channel.request_subsystem(true, "sftp")).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
+            let _ = tokio::time::timeout(SFTP_CHANNEL_CLOSE_TIMEOUT, channel.close()).await;
+            return Err(SftpError::SubsystemNotAvailable(format!(
+                "Failed to request SFTP subsystem: {error}"
+            )));
+        }
+        Err(_) => {
+            let _ = tokio::time::timeout(SFTP_CHANNEL_CLOSE_TIMEOUT, channel.close()).await;
+            return Err(SftpError::SubsystemNotAvailable(
+                "Timed out waiting for SFTP subsystem response".to_string(),
+            ));
+        }
+    }
     let (reader, writer) = channel.into_stream().into_split();
     let config = russh_sftp::client::Config {
         // The live SFTP session owns this shared budget from queue admission
@@ -500,9 +519,15 @@ async fn open_russh_sftp_session(
         max_outbound_inflight_bytes: SFTP_SINGLE_FILE_MAX_INFLIGHT_BYTES,
         ..Default::default()
     };
-    RusshSftpSession::new_owned_with_config(reader, RusshOwnedSftpWriter(writer), config)
-        .await
-        .map_err(|error| SftpError::SubsystemNotAvailable(error.to_string()))
+    tokio::time::timeout(
+        SFTP_INIT_TIMEOUT,
+        RusshSftpSession::new_owned_with_config(reader, RusshOwnedSftpWriter(writer), config),
+    )
+    .await
+    .map_err(|_| {
+        SftpError::SubsystemNotAvailable("Timed out waiting for SFTP protocol handshake".to_string())
+    })?
+    .map_err(|error| SftpError::SubsystemNotAvailable(error.to_string()))
 }
 
 struct RusshOwnedSftpWriter(russh::ChannelStreamWriter<russh::client::Msg>);
