@@ -154,9 +154,9 @@ impl Default for ReconnectSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            max_attempts: 5,
+            max_attempts: 1,
             base_delay_ms: 1000,
-            max_delay_ms: 15_000,
+            max_delay_ms: 10_000,
             extra: ExtraFields::new(),
         }
     }
@@ -173,7 +173,7 @@ pub struct ConnectionPoolSettings {
 impl Default for ConnectionPoolSettings {
     fn default() -> Self {
         Self {
-            idle_timeout_secs: 1800,
+            idle_timeout_secs: -1,
             extra: ExtraFields::new(),
         }
     }
@@ -308,6 +308,10 @@ pub struct NewConnectionSettings {
     pub save_connection: bool,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SshConfigSettings {
@@ -317,9 +321,9 @@ pub struct SshConfigSettings {
     #[serde(default)]
     pub allow_proxy_command: bool,
     /// Lab devices that are reflashed keep their address but not their host key.
-    /// Accepting the replacement without a prompt is opt-in because it also
-    /// removes the only interactive defence against a swapped server identity.
-    #[serde(default)]
+    /// Accepting the replacement without a prompt removes the interactive
+    /// defence against a swapped server identity, so users can disable it in settings.
+    #[serde(default = "default_true")]
     pub auto_replace_host_keys: bool,
 }
 
@@ -329,7 +333,7 @@ impl Default for SshConfigSettings {
             auto_load_hosts: true,
             auto_sync_hosts: false,
             allow_proxy_command: false,
-            auto_replace_host_keys: false,
+            auto_replace_host_keys: true,
         }
     }
 }
@@ -627,7 +631,7 @@ mod misc_tests {
         assert!(restored.ssh_config.auto_load_hosts);
         assert!(!restored.ssh_config.auto_sync_hosts);
         assert!(!restored.ssh_config.allow_proxy_command);
-        assert!(!restored.ssh_config.auto_replace_host_keys);
+        assert!(restored.ssh_config.auto_replace_host_keys);
     }
 
     #[test]

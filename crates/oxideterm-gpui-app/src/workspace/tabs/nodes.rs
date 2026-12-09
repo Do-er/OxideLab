@@ -171,8 +171,188 @@ impl WorkspaceApp {
             );
         }
         self.cleanup_temporary_session_tree_node(cleanup_root, cx);
+        self.wake_queued_proxy_connects_if_idle(cx);
         self.persist_session_tree_snapshot();
         cx.notify();
+    }
+
+    pub(in crate::workspace) fn wake_queued_proxy_connects_if_idle(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.connection_flow.read(cx).has_queued_proxy_connects()
+            && !self.connection_flow.read(cx).has_active_proxy_connect_run()
+            && !self
+                .workspace_runtime
+                .read(cx)
+                .has_active_connection_chain()
+        {
+            self.enqueue_connection_flow_window_effect(cx);
+        }
+    }
+
+    pub(in crate::workspace) fn node_has_direct_consumers(
+        &self,
+        node_id: &NodeId,
+        cx: &App,
+    ) -> bool {
+        let runtime = self.workspace_runtime.read(cx);
+        if !runtime.ssh_terminal_session_ids_for_node(node_id).is_empty()
+            || runtime.has_pending_ssh_terminal_open_for_node(node_id)
+        {
+            return true;
+        }
+        if self.embedded_sftp_node_id.as_ref() == Some(node_id) {
+            return true;
+        }
+        if self.sftp_transfer_manager.has_active_for_node(&node_id.0) {
+            return true;
+        }
+        if self
+            .tabs(cx)
+            .iter()
+            .any(|tab| self.tab_belongs_to_node(tab, node_id, cx))
+        {
+            return true;
+        }
+        if self
+            .forwarding_service
+            .registry()
+            .get(&self.forwarding_session_id_for_node(node_id))
+            .is_some_and(|manager| {
+                manager
+                    .list_forwards()
+                    .into_iter()
+                    .any(|rule| rule.status != ForwardStatus::Stopped)
+            })
+        {
+            return true;
+        }
+        false
+    }
+
+    pub(in crate::workspace) fn node_has_any_active_consumers(
+        &self,
+        node_id: &NodeId,
+        cx: &App,
+    ) -> bool {
+        if self.node_has_direct_consumers(node_id, cx) {
+            return true;
+        }
+        self.node_router
+            .subtree_postorder(node_id)
+            .into_iter()
+            .any(|descendant| descendant != *node_id && self.ssh_nodes.contains_key(&descendant))
+    }
+
+    pub(in crate::workspace) fn node_subtree_has_any_active_consumers(
+        &self,
+        node_id: &NodeId,
+        cx: &App,
+    ) -> bool {
+        let mut nodes = self.node_router.subtree_postorder(node_id);
+        if nodes.is_empty() {
+            nodes.push(node_id.clone());
+        }
+        nodes
+            .iter()
+            .any(|member| self.node_has_direct_consumers(member, cx))
+    }
+
+    /// Reclaims `node_id` once it has zero active consumers (and immediately
+    /// cascades up to any jump-host parent whose consumers also drop to zero).
+    /// Healthy `Ready` nodes respect non-immediate `idle_timeout_secs` settings,
+    /// whereas unready/reconnecting nodes are always cleaned up to avoid leaving
+    /// dead entries blocking future connects.
+    pub(in crate::workspace) fn reclaim_node_if_no_consumers(
+        &mut self,
+        node_id: &NodeId,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.ssh_nodes.contains_key(node_id) {
+            return;
+        }
+        if self.node_has_any_active_consumers(node_id, cx) {
+            return;
+        }
+        let immediate = self
+            .settings_store
+            .settings()
+            .connection_pool
+            .idle_timeout_secs
+            < 0;
+        let is_ready =
+            self.node_is_ready_for_terminal(node_id) && !self.has_active_reconnect_job(node_id, cx);
+        if !immediate && is_ready {
+            return;
+        }
+        let parent_id = self
+            .node_router
+            .node_metadata(node_id)
+            .and_then(|snapshot| snapshot.parent_id);
+        self.dedicated_sftp_connections.lock().remove(node_id);
+        self.forwarding.update(cx, |forwarding, _cx| {
+            forwarding.untrack_port_profiler(node_id);
+        });
+        let forwarding_registry = self.forwarding_service.registry().clone();
+        let forwarding_runtime = self.forwarding_runtime.clone();
+        let forwarding_session_id = self.forwarding_session_id_for_node(node_id);
+        self.release_forwarding_binding_for_node(node_id);
+        forwarding_runtime.spawn(async move {
+            let _ = forwarding_registry.remove(&forwarding_session_id).await;
+        });
+        self.cleanup_temporary_session_tree_node(node_id, cx);
+        self.wake_queued_proxy_connects_if_idle(cx);
+        self.persist_session_tree_snapshot();
+        cx.notify();
+        if let Some(parent_id) = parent_id {
+            self.reclaim_node_if_no_consumers(&parent_id, cx);
+        }
+    }
+
+    /// Cancels and resets (or removes, when consumerless) an unready saved node
+    /// so a fresh click in Session Manager is never blocked by a stuck attempt.
+    /// Returns `true` when the node was removed and callers should create a new one.
+    pub(in crate::workspace) fn reset_or_remove_unready_saved_node(
+        &mut self,
+        saved_connection_id: &str,
+        node_id: &NodeId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let active_run_matches = matches!(
+            self.connection_flow.read(cx).active_proxy_connect_intent(),
+            Some(crate::workspace::new_connection::SshConnectionIntent::ConnectSaved {
+                id: active_id,
+                ..
+            }) if active_id == saved_connection_id
+        );
+        if active_run_matches {
+            self.cancel_active_proxy_connect_run(cx);
+        }
+        self.workspace_runtime.update(cx, |runtime, _cx| {
+            runtime.remove_pending_ssh_terminal_opens_for_node(node_id);
+        });
+        let disconnected_nodes = self.workspace_runtime.update(cx, |runtime, cx| {
+            runtime.disconnect_node_runtime_subtree(node_id, cx)
+        });
+        for affected_node_id in &disconnected_nodes {
+            if let Some(node) = self.ssh_nodes.get_mut(affected_node_id) {
+                node.readiness = NodeReadiness::Disconnected;
+            }
+            self.workspace_runtime.update(cx, |runtime, _cx| {
+                runtime.remove_pending_ssh_terminal_opens_for_node(affected_node_id);
+            });
+        }
+        self.wake_queued_proxy_connects_if_idle(cx);
+        if !self.node_has_any_active_consumers(node_id, cx) {
+            self.remove_inactive_session_tree_node(node_id, window, cx);
+            self.saved_ssh_nodes.remove(saved_connection_id);
+            return true;
+        }
+        self.persist_session_tree_snapshot();
+        cx.notify();
+        false
     }
 
     fn apply_reconnect_worker_effect(
@@ -1147,6 +1327,16 @@ impl WorkspaceApp {
     }
 
     fn start_grace_period_reconnect(&mut self, node_id: &NodeId, cx: &mut Context<Self>) {
+        if !self.node_subtree_has_any_active_consumers(node_id, cx) {
+            let mut nodes = self.node_router.subtree_postorder(node_id);
+            if nodes.is_empty() {
+                nodes.push(node_id.clone());
+            }
+            for member in nodes {
+                self.reclaim_node_if_no_consumers(&member, cx);
+            }
+            return;
+        }
         let Some(node) = self.ssh_nodes.get(node_id) else {
             return;
         };

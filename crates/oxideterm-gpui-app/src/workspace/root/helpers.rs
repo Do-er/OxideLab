@@ -1002,6 +1002,7 @@ impl WorkspaceApp {
                 TerminalNoticeVariant::Default,
                 cx,
             );
+            self.wake_queued_proxy_connects_if_idle(cx);
             self.persist_session_tree_snapshot();
             cx.notify();
         }

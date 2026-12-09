@@ -43,6 +43,7 @@
       "loading": "Đang tải thống kê...",
       "idle_timeout": "Rảnh: {{min}} phút",
       "idle_timeout_never": "Rảnh: không giới hạn",
+      "idle_timeout_immediate": "Nhàn rỗi: Ngay lập tức",
       "active": "Hoạt động",
       "idle": "Rảnh",
       "reconnecting": "Đang kết nối lại",

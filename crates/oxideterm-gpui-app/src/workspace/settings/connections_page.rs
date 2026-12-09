@@ -3245,8 +3245,26 @@ impl WorkspaceApp {
     }
 }
 
+/// Maps persisted `connectionPool.idleTimeoutSecs` (`-1` immediate, `0` never, `> 0` seconds)
+/// into the registry's `Option<Duration>` timeout.
+pub(in crate::workspace) fn connection_pool_idle_timeout_duration(
+    seconds: i64,
+) -> Option<std::time::Duration> {
+    if seconds < 0 {
+        Some(std::time::Duration::ZERO)
+    } else if seconds == 0 {
+        None
+    } else {
+        Some(std::time::Duration::from_secs(seconds as u64))
+    }
+}
+
 pub(in crate::workspace) fn connection_idle_timeout_options(i18n: &I18n) -> Vec<(i64, String)> {
     vec![
+        (
+            -1,
+            i18n.t("settings_view.connections.idle_timeout.immediate"),
+        ),
         (300, i18n.t("settings_view.connections.idle_timeout.5min")),
         (900, i18n.t("settings_view.connections.idle_timeout.15min")),
         (1800, i18n.t("settings_view.connections.idle_timeout.30min")),

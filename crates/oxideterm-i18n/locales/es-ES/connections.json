@@ -43,6 +43,7 @@
       "loading": "Cargando estadísticas...",
       "idle_timeout": "Inactivo: {{min}} min",
       "idle_timeout_never": "Inactivo: sin límite",
+      "idle_timeout_immediate": "Inactivo: Inmediato",
       "active": "Activo",
       "idle": "Inactivo",
       "reconnecting": "Reconectando",

@@ -440,14 +440,16 @@ impl WorkspaceApp {
         if projection_changed {
             self.persist_session_tree_snapshot();
         }
-        if let Some(node_id) = node_id
-            && self
+        if let Some(node_id) = node_id {
+            if self
                 .workspace_runtime
                 .read(cx)
                 .ssh_terminal_session_ids_for_node(&node_id)
                 .is_empty()
-        {
-            self.close_embedded_sftp_for_node(&node_id, cx);
+            {
+                self.close_embedded_sftp_for_node(&node_id, cx);
+            }
+            self.reclaim_node_if_no_consumers(&node_id, cx);
         }
     }
 
@@ -623,7 +625,13 @@ impl WorkspaceApp {
                 node.readiness = NodeReadiness::Disconnected;
                 node.terminal_ids.clear();
             }
+            // A disconnect can cancel an in-flight connect attempt, so queued
+            // terminal opens for that attempt must not survive into the next one.
+            self.workspace_runtime.update(cx, |runtime, _cx| {
+                runtime.remove_pending_ssh_terminal_opens_for_node(&affected_node_id);
+            });
         }
+        self.wake_queued_proxy_connects_if_idle(cx);
         self.persist_session_tree_snapshot();
         cx.notify();
     }
@@ -1093,7 +1101,7 @@ impl WorkspaceApp {
         // Tauri keeps node SFTP alive when the SFTP tab is closed; the tab is
         // only a view over the node-owned ConnectionEntry session.
         self.close_sftp_page(tab.id);
-        self.sftp_tab_nodes.remove(&tab.id);
+        let closed_sftp_node_id = self.sftp_tab_nodes.remove(&tab.id);
         self.mosh_tab_hosts.remove(&tab.id);
         if let Some(binding) = self.standalone_sftp_tabs.remove(&tab.id) {
             let endpoint_ids =
@@ -1174,6 +1182,9 @@ impl WorkspaceApp {
             if let Some(transition) = transition {
                 self.finish_tab_removal(transition, None, window.as_deref_mut(), cx);
             }
+        }
+        if let Some(node_id) = closed_sftp_node_id {
+            self.reclaim_node_if_no_consumers(&node_id, cx);
         }
         cx.notify();
     }
@@ -1285,7 +1296,7 @@ impl WorkspaceApp {
         }
     }
 
-    fn tab_belongs_to_node(&self, tab: &Tab, node_id: &NodeId, cx: &App) -> bool {
+    pub(super) fn tab_belongs_to_node(&self, tab: &Tab, node_id: &NodeId, cx: &App) -> bool {
         self.tab_affinities(tab.id, cx)
             .contains(&TabAffinity::Ssh(node_id.clone()))
     }

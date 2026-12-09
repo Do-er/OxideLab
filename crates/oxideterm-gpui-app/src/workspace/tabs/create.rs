@@ -913,16 +913,21 @@ impl WorkspaceApp {
             &saved_connection_id,
             &config,
         ) {
-            self.associate_existing_node_with_saved_connection(&node_id, &saved_connection_id);
-            self.arm_saved_auth_save(&node_id, auth_save_target.take());
-            if let Some(node) = self.ssh_nodes.get_mut(&node_id) {
-                node.terminal_options = saved_terminal_options.clone();
-                node.dedicated_new_terminal_connection = saved_dedicated_new_terminal_connection;
-                node.ssh_channel_strategy = saved_ssh_channel_strategy;
+            let mut node_available_for_reuse = true;
+            if !self.node_is_ready_for_terminal(&node_id) {
+                // Never let a stuck Connecting/Reconnecting/Error node block a fresh
+                // open from Session Manager; reset or remove it first.
+                node_available_for_reuse =
+                    !self.reset_or_remove_unready_saved_node(&saved_connection_id, &node_id, window, cx);
             }
-            // A repeated open asks for another shell on the reused node; the
-            // existing terminals stay untouched and a new tab is added below.
-            if self.ssh_nodes.contains_key(&node_id) {
+            if node_available_for_reuse && self.ssh_nodes.contains_key(&node_id) {
+                self.associate_existing_node_with_saved_connection(&node_id, &saved_connection_id);
+                self.arm_saved_auth_save(&node_id, auth_save_target.take());
+                if let Some(node) = self.ssh_nodes.get_mut(&node_id) {
+                    node.terminal_options = saved_terminal_options.clone();
+                    node.dedicated_new_terminal_connection = saved_dedicated_new_terminal_connection;
+                    node.ssh_channel_strategy = saved_ssh_channel_strategy;
+                }
                 let node_config = self
                     .config_for_reused_saved_node(&node_id, &config)
                     .ok_or_else(|| {

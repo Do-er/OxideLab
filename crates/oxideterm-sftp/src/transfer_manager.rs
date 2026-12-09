@@ -595,6 +595,14 @@ impl SftpTransferManager {
         }
     }
 
+    /// Returns whether any queued or active transfer is currently registered for `node_id`.
+    pub fn has_active_for_node(&self, node_id: &str) -> bool {
+        self.controls
+            .read()
+            .values()
+            .any(|registered| registered.node_id.as_deref() == Some(node_id))
+    }
+
     /// Interrupts every queued or active transfer owned by one SSH node.
     pub fn interrupt_node(&self, node_id: &str, reason: impl Into<String>) -> Vec<String> {
         let transfer_ids = self

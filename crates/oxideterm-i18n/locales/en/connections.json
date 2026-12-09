@@ -43,6 +43,7 @@
       "loading": "Loading stats...",
       "idle_timeout": "Idle: {{min}}min",
       "idle_timeout_never": "Idle: Never",
+      "idle_timeout_immediate": "Idle: Immediate",
       "active": "Active",
       "idle": "Idle",
       "reconnecting": "Reconnecting",

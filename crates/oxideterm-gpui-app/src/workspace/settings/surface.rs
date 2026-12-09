@@ -1389,9 +1389,10 @@ impl WorkspaceApp {
                 terminal.clear_selected_broadcast_group();
             }
         });
-        self.ssh_registry.set_idle_timeout(Some(Duration::from_secs(
-            settings.connection_pool.idle_timeout_secs as u64,
-        )));
+        self.ssh_registry
+            .set_idle_timeout(connection_pool_idle_timeout_duration(
+                settings.connection_pool.idle_timeout_secs,
+            ));
         self.workspace_runtime.update(cx, |runtime, cx| {
             runtime.configure_ssh_latency(
                 settings.terminal.command_bar.enabled && settings.terminal.command_bar.ssh_latency,

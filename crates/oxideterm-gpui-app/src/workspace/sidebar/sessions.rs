@@ -133,10 +133,14 @@ fn session_node_row_actions(
         return [Some(CancelReconnect), None];
     }
     match status {
-        ActiveSessionStatus::Active | ActiveSessionStatus::Connected => [Some(Disconnect), None],
+        // A Connecting row may be stuck behind an attempt that never resolves.
+        // Expose Disconnect so the user can always cancel that owner instead of
+        // leaving the row spinning without any action.
+        ActiveSessionStatus::Active
+        | ActiveSessionStatus::Connected
+        | ActiveSessionStatus::Connecting => [Some(Disconnect), None],
         ActiveSessionStatus::Error => [Some(Reconnect), Some(Remove)],
         ActiveSessionStatus::Idle => [Some(Connect), Some(Remove)],
-        ActiveSessionStatus::Connecting => [None, None],
     }
 }
 
@@ -2365,7 +2369,7 @@ mod terminal_open_tests {
         for (status, expected) in [
             (ActiveSessionStatus::Active, [Some(Disconnect), None]),
             (ActiveSessionStatus::Connected, [Some(Disconnect), None]),
-            (ActiveSessionStatus::Connecting, [None, None]),
+            (ActiveSessionStatus::Connecting, [Some(Disconnect), None]),
             (ActiveSessionStatus::Error, [Some(Reconnect), Some(Remove)]),
             (ActiveSessionStatus::Idle, [Some(Connect), Some(Remove)]),
         ] {

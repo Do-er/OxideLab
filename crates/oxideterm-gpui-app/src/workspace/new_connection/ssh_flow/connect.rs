@@ -646,29 +646,30 @@ impl WorkspaceApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let SshConnectionIntent::ConnectSaved { id, .. } = &intent {
+            let active_run_matches = matches!(
+                self.connection_flow.read(cx).active_proxy_connect_intent(),
+                Some(SshConnectionIntent::ConnectSaved {
+                    id: active_id, ..
+                }) if active_id == id
+            );
+            if active_run_matches {
+                // Re-clicking the same saved host cancels any stuck in-flight
+                // proxy chain so the user can immediately start a fresh attempt.
+                self.cancel_active_proxy_connect_run(cx);
+            }
+            if let Some(node_id) = self.saved_ssh_nodes.get(id).cloned()
+                && !self.node_is_ready_for_terminal(&node_id)
+            {
+                let _ = self.reset_or_remove_unready_saved_node(id, &node_id, window, cx);
+            }
+        }
         if self.connection_flow.read(cx).has_active_proxy_connect_run()
             || self
                 .workspace_runtime
                 .read(cx)
                 .has_active_connection_chain()
         {
-            // Clicking the same saved host twice must join the chain that is
-            // already authenticating it instead of surfacing a busy error.
-            let duplicate_request = matches!(
-                (
-                    self.connection_flow.read(cx).active_proxy_connect_intent(),
-                    &intent,
-                ),
-                (
-                    Some(SshConnectionIntent::ConnectSaved {
-                        id: active_id, ..
-                    }),
-                    SshConnectionIntent::ConnectSaved { id, .. },
-                ) if active_id == id
-            );
-            if duplicate_request {
-                return;
-            }
             self.connection_flow.update(cx, |connection_flow, cx| {
                 connection_flow.enqueue_proxy_connect_new(
                     config,

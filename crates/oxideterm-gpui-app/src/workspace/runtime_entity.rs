@@ -598,6 +598,15 @@ impl WorkspaceRuntimeEntity {
         }
     }
 
+    pub(in crate::workspace) fn has_pending_ssh_terminal_open_for_node(
+        &self,
+        node_id: &NodeId,
+    ) -> bool {
+        self.pending_ssh_terminal_opens
+            .iter()
+            .any(|pending| pending.node_id == *node_id)
+    }
+
     pub(in crate::workspace) fn pending_ssh_terminal_open_cleanup_for_node(
         &self,
         node_id: &NodeId,

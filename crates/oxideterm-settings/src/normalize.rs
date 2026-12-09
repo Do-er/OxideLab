@@ -805,10 +805,10 @@ pub fn sanitize_settings_value(raw: Value) -> Result<SanitizedSettings> {
         ("sftp.maxConcurrentTransfers", 3, 1, 10),
         ("sftp.directoryParallelism", 4, 1, 16),
         ("sftp.speedLimitKBps", 0, 0, 10_000_000),
-        ("reconnect.maxAttempts", 5, 1, 20),
+        ("reconnect.maxAttempts", 1, 1, 20),
         ("reconnect.baseDelayMs", 1000, 500, 10_000),
-        ("reconnect.maxDelayMs", 15_000, 5_000, 60_000),
-        ("connectionPool.idleTimeoutSecs", 1800, 0, 86_400),
+        ("reconnect.maxDelayMs", 10_000, 5_000, 60_000),
+        ("connectionPool.idleTimeoutSecs", -1, -1, 86_400),
         (
             "ai.toolUse.maxRounds",
             DEFAULT_AI_TOOL_MAX_ROUNDS,

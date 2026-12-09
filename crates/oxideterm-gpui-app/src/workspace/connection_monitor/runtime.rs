@@ -331,7 +331,9 @@ impl WorkspaceApp {
         let theme = self.tokens.ui;
         let has_background = self.background_surface_active("runtime");
         let timeout_minutes = stats.idle_timeout_secs.saturating_add(59) / 60;
-        let timeout_label = if stats.idle_timeout_secs == 0 {
+        let timeout_label = if self.settings_store.settings().connection_pool.idle_timeout_secs < 0 {
+            self.i18n.t("connections.monitor.idle_timeout_immediate")
+        } else if stats.idle_timeout_secs == 0 {
             self.i18n.t("connections.monitor.idle_timeout_never")
         } else {
             self.i18n
