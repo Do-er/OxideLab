@@ -1,11 +1,11 @@
 # Release Process
 
-This page is for maintainers preparing native releases. Contributors should not create release tags or dispatch publishing workflows unless explicitly asked.
+This page is for maintainers preparing native releases. Contributors should not create or push release tags unless explicitly asked.
 
 ## Prepare
 
 1. Obtain explicit approval that the GUI build has been run successfully and is ready to publish. That approval is the release gate.
-2. Start from an up-to-date `main` with a clean working tree. Fetch tags before deciding that a version is available.
+2. Start from an up-to-date `dev` with a clean working tree. Fetch tags before deciding that a version is available.
 3. Select one supported channel and its exact version/tag form:
 
    | Channel | Version | Tag | Changelog |
@@ -34,26 +34,24 @@ This page is for maintainers preparing native releases. Contributors should not 
 
 ## Publish
 
-The `Native Package` workflow is the publishing authority. Dispatch it from `main` with the existing release tag and enable release upload. The workflow validates that the tag belongs to `main`, that its version matches the tagged workspace manifest, builds the native platform matrix, composes notes from the selected channel template and changelog, uploads artifacts, and verifies the final asset set.
+Pushing a release tag publishes it. The `Native Package` workflow listens for `v*` tags, checks out the tagged commit, validates that the tag version matches the tagged workspace manifest, builds the native platform matrix, composes notes from the selected channel template and changelog, uploads artifacts, and verifies the final asset set. `main` only mirrors upstream and is not part of the release path.
 
-The tag does not publish by itself. After pushing the annotated tag, dispatch the workflow explicitly:
+Push the annotated tag from the verified release commit on `dev`:
 
 ```sh
-gh workflow run native-package.yml \
-  --repo AnalyseDeCircuit/oxideterm \
-  --ref main \
-  -f release_tag=<tag> \
-  -f upload_release=true
+git push origin dev
+git tag -a <tag> -m "OxideLab <version>"
+git push origin <tag>
 ```
 
-Do not manually create a GitHub Release. The workflow checks out the tagged commit and publishes the release only after its validation steps pass.
+Do not manually create a GitHub Release. The workflow publishes the release only after its validation steps pass.
 
 ## Failure Boundaries
 
 - Distinguish compilation, packaging, binary verification, and upload failures before changing code. macOS packages use SDK 26.2 from Xcode 26.3 with a 13.0 deployment target for both architectures. Keep the Mach-O deployment target and `LSMinimumSystemVersion` aligned through `scripts/release/package_native.py`; changing only the plist does not change the executable.
-- A packaging fix must be present in the tagged source used by a new dispatch. Re-running a job against an old commit does not pick up a later fix.
+- A packaging fix must be present in the tagged source used by the new tag push. Re-running a job against an old commit does not pick up a later fix.
 - If a tag exists unexpectedly, compare its annotated object and peeled commit with the intended release commit, then stop.
-- If a packaging dispatch was canceled before a GitHub Release exists and the tag still points at the intended commit, leave the tag unchanged and dispatch a new `Native Package` run with the same tag.
+- If a packaging run was canceled before a GitHub Release exists and the tag still points at the intended commit, leave the tag unchanged and re-run the canceled `Native Package` run.
 - Moving an existing tag requires explicit authorization and a force-with-lease update against the recorded annotated tag object. Never delete the remote tag as a shortcut.
 - If a GitHub Release already exists or updater assets may have reached users, keep the tag immutable and publish the next patch version.
 - If a completed packaging run produced artifacts but uploaded them incompletely, use the repair workflow with its original run identifier. It can republish existing artifacts; it cannot build a platform that never produced one.

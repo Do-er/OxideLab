@@ -1,24 +1,10 @@
 name: Native Package
-run-name: Native Package ${{ inputs.release_tag || inputs.version || github.ref_name || github.sha }}
+run-name: Native Package ${{ github.ref_name }}
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Optional artifact version override, for example 0.1.0-preview.1'
-        required: false
-        type: string
-      release_tag:
-        description: 'Existing release tag to publish, for example v2.0.25'
-        required: false
-        type: string
-      upload_release:
-        description: 'Upload artifacts to release_tag'
-        required: false
-        default: false
-        type: boolean
-  # Fork release path: pushing a v* tag publishes that tag directly without a
-  # dispatch. The main-scoped workflow_dispatch path is kept for cache warmth.
+  # Releases are tag-driven: pushing a v* tag builds the six platform targets
+  # and publishes the GitHub Release from that tag. The core branch (dev) is not
+  # part of the publishing path; main only mirrors upstream and is never involved.
   push:
     tags:
       - 'v*'
@@ -27,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-package-${{ inputs.release_tag || github.ref_name || github.sha }}
+  group: native-package-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -48,71 +34,29 @@ jobs:
       - name: Validate version, tag, and commit
         id: release_request
         shell: bash
-        env:
-          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
-          INPUT_VERSION: ${{ inputs.version }}
-          INPUT_UPLOAD_RELEASE: ${{ inputs.upload_release }}
         run: |
           set -euo pipefail
 
           workspace_version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
-          raw_version="${INPUT_VERSION:-${workspace_version}}"
-          release_commit="${GITHUB_SHA}"
-          release_tag=""
 
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            # Tag pushes self-select the release: GITHUB_SHA is already the tagged
-            # commit, so the working-tree Cargo.toml is the tagged workspace version.
-            release_tag="${GITHUB_REF_NAME}"
-            if [[ ! "${release_tag}" =~ ^(v|native-v|gpui-v)[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-              echo "Unsupported release tag: ${release_tag}" >&2
-              exit 1
-            fi
-            raw_version="${release_tag}"
-          elif [[ "${INPUT_UPLOAD_RELEASE}" == "true" ]]; then
-            if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
-              echo "Release publishing must be dispatched from main, not ${GITHUB_REF}." >&2
-              exit 1
-            fi
-            if [[ -z "${INPUT_RELEASE_TAG}" ]]; then
-              echo 'Release publishing requires release_tag.' >&2
-              exit 1
-            fi
-            if [[ ! "${INPUT_RELEASE_TAG}" =~ ^(v|native-v|gpui-v)[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-              echo "Unsupported release tag: ${INPUT_RELEASE_TAG}" >&2
-              exit 1
-            fi
-
-            release_tag="${INPUT_RELEASE_TAG}"
-            raw_version="${release_tag}"
-            git fetch --no-tags origin "refs/tags/${release_tag}:refs/tags/${release_tag}"
-            tag_commit="$(git rev-list -n 1 "refs/tags/${release_tag}")"
-            if ! git merge-base --is-ancestor "${tag_commit}" "${GITHUB_SHA}"; then
-              echo "Release tag ${release_tag} points outside dispatched main history." >&2
-              exit 1
-            fi
-            release_commit="${tag_commit}"
-            workspace_version="$(git show "${release_commit}:Cargo.toml" | python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["workspace"]["package"]["version"])')"
-          elif [[ -n "${INPUT_RELEASE_TAG}" ]]; then
-            echo 'release_tag is only valid when upload_release is enabled.' >&2
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            echo "Native Package publishes only from a pushed v* tag." >&2
             exit 1
           fi
+
+          # Tag pushes self-select the release: GITHUB_SHA is already the tagged
+          # commit, so the working-tree Cargo.toml is the tagged workspace version.
+          release_tag="${GITHUB_REF_NAME}"
+          if [[ ! "${release_tag}" =~ ^(v|native-v|gpui-v)[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "Unsupported release tag: ${release_tag}" >&2
+            exit 1
+          fi
+          raw_version="${release_tag}"
+          release_commit="${GITHUB_SHA}"
 
           version="${raw_version#native-v}"
           version="${version#gpui-v}"
           version="${version#v}"
-          if [[ "${INPUT_UPLOAD_RELEASE}" == "true" && -n "${INPUT_VERSION}" ]]; then
-            input_version="${INPUT_VERSION#native-v}"
-            input_version="${input_version#gpui-v}"
-            input_version="${input_version#v}"
-            if [[ "${input_version}" != "${version}" ]]; then
-              echo "version input ${input_version} does not match release tag version ${version}." >&2
-              exit 1
-            fi
-          fi
-          if [[ "${INPUT_UPLOAD_RELEASE}" != "true" ]]; then
-            python3 scripts/release/bump_version.py "${version}" --dry-run
-          fi
           if [[ "${version}" != "${workspace_version}" ]]; then
             echo "Requested version ${version} does not match workspace version ${workspace_version}." >&2
             exit 1
@@ -196,8 +140,8 @@ jobs:
         id: rust_cache
         uses: swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
-          # Release dispatches stay on main while checkout selects the tagged commit, so this
-          # target-specific prefix can restore compatible dependency artifacts across versions.
+          # A fixed target-specific key lets a re-run of the same tag restore the
+          # compiled dependency cache after a failed platform.
           key: native-package-${{ matrix.target }}${{ matrix.xcode && format('-xcode-{0}', matrix.xcode) || '' }}
           # Keep the compiled cache even when a build fails so a single-platform
           # retry resumes incrementally instead of rebuilding from scratch.
@@ -405,44 +349,13 @@ jobs:
             dist/*.rpm
           if-no-files-found: error
 
-      - name: Retire superseded package caches for this target
-        if: success() && github.ref == 'refs/heads/main' && steps.rust_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          CACHE_KEY_FRAGMENT: native-package-${{ matrix.target }}
-        with:
-          script: |
-            // Delete the restored partial cache only after a successful package build. The
-            // rust-cache post step then saves the new main-scoped key without retaining one
-            // cache per release tag or version.
-            const caches = await github.paginate(
-              github.rest.actions.getActionsCacheList,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                per_page: 100,
-              },
-            );
-            const matchingCaches = caches.filter((cache) =>
-              cache.key.includes(process.env.CACHE_KEY_FRAGMENT),
-            );
-            for (const cache of matchingCaches) {
-              core.info(`Deleting superseded cache ${cache.key} (${cache.id}).`);
-              await github.rest.actions.deleteActionsCacheById({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                cache_id: cache.id,
-              });
-            }
-
   release:
     name: Publish release assets
     needs:
       - validate-release-request
       - package
     runs-on: ubuntu-latest
-    if: inputs.upload_release || github.event_name == 'push'
+    if: github.event_name == 'push'
     permissions:
       contents: write
     outputs:
@@ -614,7 +527,7 @@ jobs:
     name: Generate updater manifest
     needs: release
     runs-on: ubuntu-latest
-    if: inputs.upload_release || github.event_name == 'push'
+    if: github.event_name == 'push'
     permissions:
       contents: write
     steps:
@@ -888,7 +801,7 @@ jobs:
       - release
       - publish-updater
     runs-on: ubuntu-latest
-    if: inputs.upload_release || github.event_name == 'push'
+    if: github.event_name == 'push'
     permissions:
       contents: write
     steps:
@@ -921,7 +834,7 @@ jobs:
       - publish-updater
       - cleanup-sigs
     runs-on: ubuntu-latest
-    if: inputs.upload_release || github.event_name == 'push'
+    if: github.event_name == 'push'
     permissions:
       contents: read
     steps:
