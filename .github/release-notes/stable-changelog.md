@@ -4,6 +4,122 @@ Stable releases are listed newest first. The release workflow uses each versione
 section as the changelog attached to the corresponding GitHub Release.
 Sections up to `3.0.2` are the upstream OxideTerm release history, kept verbatim.
 
+## 3.0.5
+
+### 中文
+
+OxideLab 3.0.5 是 Do-er 维护的社区分支更新，统一终端行坐标与无换行视图的滚动和搜索行为，收紧命令面板、编辑器搜索与标题栏的布局和状态显示，并集中修复 SSH 跳板复用、重连主机密钥确认、空闲连接回收与 SFTP 兼容性问题。
+
+#### 🔄 上游更新
+
+- 基于 `v3.0.4`；本版本未合入新的官方上游主线提交。
+
+#### 🧩 自有更新
+
+##### ⌨️ 终端
+
+- **统一行坐标模型**：逻辑行号改由核心快照层在完整网格锁内计算，行号只标在逻辑行首行；时间戳按物理行记录，续行不再重复显示，折叠与展开也不会给未变化的行重新打时间戳。折叠快照统一为同一套可见坐标，命令标记、折叠按钮与悬停操作在普通、无换行和折叠视图中位置一致。
+- **无换行视图滚动与搜索**：所有终端后端（本地 PTY、SSH、Mosh、Telnet、串口与回放）都按逻辑行提供窗口快照。关闭自动换行后，滚轮与翻页按逻辑行步进并向上补齐视口，滚动条比例和拖拽落点对应实际内容；搜索与命令标记跳转会落到完整长行，而不是只显示半行。
+- **已知边界**：折叠视图的行号仍按折叠前的逻辑行计算，折叠隐藏行之后可能出现跳号；已滚出视口的回滚历史在折叠计数时仍按物理行处理。
+- **命令面板布局**：任务切换、运行反馈与广播状态并入命令栏现有行，编辑器保持紧凑；保存与删除按钮位于任务标签行左侧，新增与运行按钮位于右侧，任务标签横向滚动时操作按钮仍跟随标签。运行状态改为徽章图标并以悬停提示显示状态文字，任务标签行与状态行的高度同步调整。
+
+##### 📝 编辑器与搜索
+
+- **搜索栏调整**：单行查询按编辑器行高收紧输入框，点击输入框任意位置都会聚焦编辑器，模式标签与操作按钮在未激活时降低不透明度，减少视觉干扰。
+- **选词与整行编辑**：双击选择单词（连续空白按一段处理），三击选择整行；没有选区时，复制与剪切作用于当前行。
+- **复制当前行快捷键**：`⌘D` / `Ctrl+D` 改为“向下复制当前行”，默认不再触发“选择下一个匹配项”。
+
+##### 🔐 SSH 与连接
+
+- **连接池按节点隔离**：资源池键加入所属节点标识。两条跳板链指向相同内网地址并使用相同批量密码时，不再互相覆盖物理传输，终端、SFTP 与端口转发始终落在各自的目标主机；同一节点内的多个终端、SFTP 与转发仍共享一条传输。
+- **跳板链路复用**：保存连接在重启、断线或索引失效后按实际路由（逐跳地址、协商策略与归属）查找现有会话树，终端与端口转发复用已建立的链路，不再重复展开整棵树；更换跳板、修改协商策略或其他 profile 拥有的树仍会重新连接。
+- **重连主机密钥处理**：重连失败现在携带结构化的主机密钥状态。开启自动替换时写入新指纹并重新连接，同一指纹再次失败即停止替换；未开启时打开主机密钥确认弹层，确认后恢复原有终端会话。子节点预检同时修正为“既非活跃也未在连接中”，密钥变化可在打开新终端时触发确认。
+- **空闲节点回收与卡住重连**：没有终端、SFTP、端口转发或子节点的节点会立即回收，并向上级联到同样空闲的跳板父节点；重复点击同一保存连接会取消卡住的连接链并重新开始，未就绪的保存节点在再次点击时重置；排队连接在前一条链路结束后继续执行。
+- **断链重试收敛**：重试次数用尽的 LinkDown 连接转为错误状态，残留传输回调不会再次触发重连循环。连接进度、阶段、错误与算法协商诊断文案已接入本地化。
+
+##### 📁 SFTP
+
+- **SCP-only 主机不再卡住**：打开会话通道、请求 SFTP 子系统、协议握手与读取初始目录都加入超时；子系统不可用时不再按可重试错误循环重连，而是直接结束本次加载。
+- **SCP 回退提示**：SFTP 子系统不可用时会探测传统 SCP，并在文件面板内提示“不支持 SFTP，但检测到 SCP 传输”，同时保留 SCP 下载与重试入口；两种协议都不可用时显示明确的不可用提示。显式重试会清除缓存的失败状态并重建子系统。
+- **共享 SFTP 通道延后建立**：只有在首次目录列取成功后才会建立共享 SFTP 通道，避免在资源受限的嵌入式主机上同时发起两次子系统请求。
+
+##### 🎨 工作区与外观
+
+- **标题栏连接状态**：连接进度与状态集中到标题栏左侧，显示当前主连接的阶段、进度、操作与其余条目数量；点击后展开队列弹层，可查看完整条目、逐个取消或重试。隐藏标题栏时仍使用工作区内嵌状态栏。
+- **标签清理菜单**：清理入口改为标题栏图标并保留在页面图标旁，菜单锚定在按钮下方；新增居中标题、条目数量徽章与分组分隔，“关闭全部”以危险色显示，数量为零的条目不可点击。
+- **侧栏拖拽收起**：拖动右侧上下文抽屉越过最小宽度后抽屉变暗，继续拖到收起阈值并释放即关闭抽屉，同时保留上次选择的有效宽度，重新打开时恢复。
+- **会话管理器**：树节点胶囊最小宽度提高到 120px，窄抽屉下名称不再被压成方形，多级缩进仍可完整显示。
+- **复制标签落位**：双击终端标签复制出的新标签插入到源标签右侧并选中，不再追加到标签栏末尾。
+
+##### 📚 快捷命令
+
+- **尾随空格保留**：保存校验只去除前导空白，命令末尾的空格与制表符在保存、重启后重新载入以及导出时保持不变。
+- **保存反馈**：保存后从持久化结果重建编辑草稿，当前保存的命令保持选中，检查器不再回退为空状态；对话框保持打开，并以工作区通知确认保存成功或失败。
+
+#### ⚠️ 升级注意
+
+- 后台 SSH 连接的空闲回收默认值改为“立即”：没有终端、SFTP 或端口转发使用时会立刻断开。可在 设置 → 连接 → 后台 SSH 连接 中改为 5 分钟、15 分钟、30 分钟、1 小时或永不超时。
+- 自动替换主机密钥现在默认开启。开启后，新主机与已变更的主机密钥会跳过指纹确认并直接保存，削弱对中间人攻击的防护；仍可在 设置 → 连接 → 已信任主机 中关闭。
+- 自动重连默认只尝试 1 次（原为 5 次），失败后可手动重试；最大重试次数仍可在 设置 → 连接 → 重连 中调整（1–20）。
+- 快捷键设置中的 `editor.addNextMatch` 已替换为 `editor.duplicateLine`；此前为该动作设置的自定义快捷键不会迁移到新的“向下复制当前行”。
+
+### English
+
+OxideLab 3.0.5 is an update to the Do-er-maintained community fork that unifies terminal line coordinates and the scroll/search behavior of the no-wrap view, tightens the layout and status display of the command composer, editor search, and title bar, and fixes SSH jump-chain reuse, host-key confirmation on reconnect, idle connection reclaim, and SFTP compatibility.
+
+#### 🔄 Upstream changes
+
+- Built on `v3.0.4`; no new official upstream mainline commits were merged for this release.
+
+#### 🧩 Fork-specific changes
+
+##### ⌨️ Terminal
+
+- **Unified line coordinates**: Logical line numbers are now assigned in the core snapshot layer under the full grid lock, with numbers only on the first physical row of a logical line. Timestamps are recorded per physical row, continuation rows leave them blank, and folding or unfolding no longer restamps unchanged rows. Folded snapshots share one visible coordinate system, so command marks, fold buttons, and hover actions line up in the normal, no-wrap, and folded views.
+- **No-wrap scrolling and search**: Every terminal backend (local PTY, SSH, Mosh, Telnet, serial, and playback) now serves windowed snapshots by logical line. With wrapping off, wheel and page scrolling step by logical line and fill the viewport upward, while the scrollbar ratio and drag targets match the actual content; search and command-mark jumps land on the complete long line.
+- **Known boundaries**: Line numbers in folded views are still computed from the pre-fold logical lines, so numbers after hidden rows can skip. Scrollback outside the viewport is still counted by physical row when folding.
+- **Command composer layout**: Task switching, run feedback, and broadcast state now share the existing command-bar rows, keeping the editor compact. Save and remove sit to the left of the task tabs, add and run to the right, and the task actions stay with the labels while the tab row scrolls. Run status uses badge icons with the status text in a tooltip, and the tab and status rows share a taller, aligned layout.
+
+##### 📝 Editor and search
+
+- **Search bar**: Single-line queries use a compact field sized from the editor's line height, clicking anywhere in the field focuses the editor, and the mode tabs and action buttons sit at lower opacity when idle.
+- **Word and line editing**: Double-click selects a word (runs of whitespace count as one segment), triple-click selects the whole line, and copy or cut with no selection acts on the current line.
+- **Duplicate-line shortcut**: `⌘D` / `Ctrl+D` now duplicates the current line and no longer triggers "select next match" by default.
+
+##### 🔐 SSH and connections
+
+- **Node-scoped connection pool**: Pool keys now include the owning node. When two jump chains reach the same private address with the same batch password, they no longer overwrite each other's transport, so terminals, SFTP, and port forwarding stay on their own target hosts; consumers within one node still share a single transport.
+- **Jump-chain reuse**: After a restart, disconnect, or index loss, saved connections locate the existing session tree by actual route (per-hop endpoints, negotiation policies, and ownership) and reuse established hops for terminals and port forwarding instead of expanding a duplicate tree. Changing a jump host, a hop's negotiation policy, or the owning profile still starts a fresh connection.
+- **Host-key handling on reconnect**: Reconnect failures now carry structured host-key state. With automatic replacement enabled, the new fingerprint is saved and the connection retried, stopping if the same fingerprint fails again; otherwise a confirmation dialog opens and restores the original sessions after approval. Sub-node preflight now checks "neither active nor connecting", so a changed key can trigger confirmation when opening a new terminal.
+- **Idle node reclaim and stuck reconnects**: Nodes with no terminals, SFTP, port forwards, or children are reclaimed immediately and cascade to idle jump-host parents; clicking the same saved connection again cancels a stuck chain and starts over, resets an unready saved node, and queued connections resume after the previous chain finishes.
+- **Link-down retry convergence**: LinkDown connections that exhaust their retries now settle into an error state, so residual transport callbacks cannot restart the reconnect loop. Connection progress, stages, errors, and algorithm-negotiation diagnostics are localized.
+
+##### 📁 SFTP
+
+- **SCP-only hosts no longer hang**: Opening the session channel, requesting the SFTP subsystem, the protocol handshake, and reading the initial directory now have timeouts. A missing subsystem ends the load instead of looping through retryable failures.
+- **SCP fallback surfaced**: When the SFTP subsystem is unavailable, the file panel probes legacy SCP and reports that SCP transfers are available while keeping the SCP download and retry actions. If neither protocol works, it shows an explicit unavailable message. An explicit retry clears the cached failure and rebuilds the subsystem.
+- **Deferred shared SFTP channel**: The shared SFTP channel is created only after the first directory listing succeeds, avoiding two concurrent subsystem requests on constrained embedded hosts.
+
+##### 🎨 Workspace and appearance
+
+- **Titlebar connection status**: Connection progress and state now sit on the left side of the title bar, showing the primary connection's stage, progress, actions, and the number of additional entries. Clicking expands a queue popover with every entry, per-entry cancel or retry actions, and the full list. The inline workspace status bar remains when the title bar is hidden.
+- **Tab cleanup menu**: The cleanup entry is now a titlebar icon next to the page entries, with the menu anchored below its button. It adds a centered header, count badges, and a separator, renders "close all" in the destructive color, and disables rows whose count is zero.
+- **Drawer drag-to-collapse**: Dragging the right context drawer past its minimum dims it; releasing beyond the collapse threshold closes it while keeping the last valid width for reopening.
+- **Session Manager**: Tree capsules now have a 120 px minimum width, so names no longer collapse into a square in a narrow drawer while multi-level indentation still fits.
+- **Duplicated tab placement**: Double-clicking a terminal tab to duplicate it now inserts the copy to the right of its source and selects it instead of appending it to the end of the tab bar.
+
+##### 📚 Quick commands
+
+- **Trailing whitespace preserved**: Saving now strips only leading whitespace, so trailing spaces and tabs in a command survive save, reload after restart, and export.
+- **Save feedback**: Saving rebuilds the editor draft from the persisted command, keeps the saved command selected, and no longer drops the inspector into an empty state. The dialog stays open and a workspace notice confirms success or failure.
+
+#### ⚠️ Upgrade notes
+
+- Background SSH connections now default to immediate idle reclaim: they disconnect as soon as no terminal, SFTP session, or port forward uses them. Change this under Settings → Connections → Background SSH Connections to 5, 15, or 30 minutes, 1 hour, or never.
+- Automatic host-key replacement is now enabled by default. New hosts and changed keys are saved without fingerprint confirmation, which weakens protection against man-in-the-middle attacks. It can still be disabled under Settings → Connections → Trusted Hosts.
+- Automatic reconnect now defaults to 1 attempt (previously 5); retry manually after a failure. The maximum remains configurable (1–20) under Settings → Connections → Reconnect.
+- The `editor.addNextMatch` shortcut entry has been replaced by `editor.duplicateLine`. Custom bindings for the old action do not carry over to "duplicate line".
+
 ## 3.0.4
 
 ### 中文
