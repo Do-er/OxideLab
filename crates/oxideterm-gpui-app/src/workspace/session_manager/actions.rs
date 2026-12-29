@@ -7,6 +7,8 @@ use crate::workspace::new_connection::{
 use crate::workspace::terminal_command_bar::{
     SavedConsoleProfileKind, delete_saved_console_profile,
 };
+use gpui::ClipboardItem;
+use oxideterm_gpui_terminal::{TerminalNotice, TerminalNoticeVariant};
 use oxideterm_remote_desktop::{
     RemoteDesktopConnectionProfile, RemoteDesktopEndpoint, RemoteDesktopSecret,
 };
@@ -1527,6 +1529,32 @@ impl WorkspaceApp {
         self.needs_active_pane_focus = false;
         window.focus(&self.focus_handle, cx);
         cx.notify();
+    }
+
+    pub(super) fn copy_connection_address(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(host) = self
+            .connection_store
+            .get(id)
+            .map(|connection| connection.host.trim().to_string())
+            .filter(|host| !host.is_empty())
+        else {
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(host.clone()));
+        let status = self
+            .i18n
+            .t("sessionManager.toast.address_copied")
+            .replace("{{address}}", &host);
+        self.push_workspace_notice(
+            TerminalNotice {
+                title: status,
+                description: None,
+                status_text: None,
+                progress: None,
+                variant: TerminalNoticeVariant::Success,
+            },
+            cx,
+        );
     }
 
     pub(super) fn test_connection(

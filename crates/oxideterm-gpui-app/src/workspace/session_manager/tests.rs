@@ -1349,3 +1349,37 @@ fn ide_access_prompt_defers_tab_creation_until_selection(cx: &mut TestAppContext
         assert_eq!(workspace.active_tab_id(cx), Some(ide_tabs[0].id));
     });
 }
+
+#[gpui::test]
+fn copy_address_copies_saved_connection_host_only(cx: &mut TestAppContext) {
+    let Some(dir) = isolated_workspace_fixture(cx, "OXIDELAB_SESSION_COPY_ADDRESS_TEST_DIR") else {
+        return;
+    };
+    let (workspace, cx) = workspace_with_console_profiles(cx, &dir);
+    let mut connection = saved_connection_fixture(SavedAuth::Agent);
+    connection.port = 2222;
+    let path = dir.join("copy-address-connections.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&ConnectionStoreData {
+            connections: vec![connection],
+            ..Default::default()
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    let connections = ConnectionStore::load(path).unwrap();
+    workspace.update(cx, |workspace, _cx| {
+        workspace.connection_store = connections;
+    });
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("stale".into()));
+
+    workspace.update(cx, |workspace, cx| {
+        workspace.copy_connection_address("conn-1", cx);
+    });
+
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("192.168.1.2".to_string())
+    );
+}

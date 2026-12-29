@@ -2640,6 +2640,11 @@ impl WorkspaceApp {
             let open_id = id.clone();
             let edit_id = id.clone();
             let duplicate_id = id.clone();
+            let copy_address_id = self
+                .connection_store
+                .get(id)
+                .is_some_and(|connection| !connection.host.trim().is_empty())
+                .then(|| id.clone());
             let test_id = id.clone();
             let move_id = id.clone();
             popup = popup
@@ -2694,7 +2699,27 @@ impl WorkspaceApp {
                         cx.stop_propagation();
                     },
                     cx,
-                ))
+                ));
+            if let Some(copy_address_id) = copy_address_id {
+                popup = popup.child(self.render_session_manager_menu_action(
+                    dropdown_menu_item(
+                        &self.tokens,
+                        self.i18n.t("sessionManager.actions.copy_address"),
+                        DropdownMenuItemKind::Plain,
+                        false,
+                        false,
+                    ),
+                    false,
+                    false,
+                    has_background,
+                    move |this, _event, _window, cx| {
+                        this.copy_connection_address(&copy_address_id, cx);
+                        cx.stop_propagation();
+                    },
+                    cx,
+                ));
+            }
+            popup = popup
                 .child(self.render_session_manager_menu_action(
                     dropdown_menu_item(
                         &self.tokens,
