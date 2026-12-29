@@ -422,13 +422,18 @@
         "rollback_preview": "Aperçu de la restauration",
         "rollback_backups": "Sauvegardes de restauration",
         "sync_history": "Historique de synchronisation",
-        "sync_coverage": "Couverture de synchronisation",
+        "sync_coverage": "Données incluses",
         "sync_preflight": "Préparation de synchronisation",
         "sync_health": "État de synchronisation",
         "local_backup": "Sauvegarde et restauration locales",
         "local_backup_description": "Sauvegardez ou restaurez un fichier .oxide chiffré sans configurer la synchronisation cloud.",
         "notes": "Remarques",
-        "version_info": "Informations de version"
+        "version_info": "Informations de version",
+        "sync_strategy": "Stratégie de synchronisation",
+        "general_settings": "Paramètres généraux (partagés)",
+        "cloud_settings": "Paramètres cloud (cloud uniquement)",
+        "diagnostics": "Diagnostics",
+        "guide_and_notes": "Notes et guide"
       },
       "guide": {
         "webdav_title": "Configuration WebDAV recommandée",
@@ -576,7 +581,9 @@
         "action_upload": "Envoi",
         "action_pull": "Récupération",
         "action_restore": "Restauration",
-        "summary_line": "{{connections}} connexions, {{forwards}} redirections, {{quickCommands}} commandes rapides, {{serialProfiles}} profils série, {{telnetProfiles}} profils Telnet, {{pluginSettingsCount}} paramètres de plugin, {{sensitiveCredentials}} identifiants sensibles"
+        "summary_line": "{{connections}} connexions, {{forwards}} redirections, {{quickCommands}} commandes rapides, {{serialProfiles}} profils série, {{telnetProfiles}} profils Telnet, {{pluginSettingsCount}} paramètres de plugin, {{sensitiveCredentials}} identifiants sensibles",
+        "action_import": "Import local",
+        "action_export": "Export local"
       },
       "errors": {
         "local_forward_requires_connection": "Pour exporter un fichier local, sélectionnez aussi les connexions des règles de transfert sélectionnées.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "Aperçu",
         "configure": "Configurer",
-        "history": "Historique"
+        "history": "Historique",
+        "cloud": "Cloud",
+        "local": "Local",
+        "records": "Journal"
       },
       "overview": {
         "recent_history": "Activité récente",
         "view_all_history": "Voir tout l'historique"
+      },
+      "cloud": {
+        "auto_upload_paused": "L'envoi automatique est suspendu en raison d'un conflit non résolu. Lancez un aperçu pour le résoudre."
+      },
+      "local": {
+        "title": "Transfert de fichiers locaux",
+        "description": "Exportez un fichier hors ligne chiffré ou importez depuis le disque sans modifier la configuration cloud.",
+        "auto_upload_notice": "L'envoi automatique est activé : les modifications importées seront incluses dans la prochaine synchronisation."
+      },
+      "config": {
+        "unsaved_changes": "Modifications non enregistrées",
+        "discard_changes": "Annuler",
+        "oauth_client_id_hint": "Saisissez un Client ID avant de vous connecter."
       }
     },
     "refresh": "Actualiser",

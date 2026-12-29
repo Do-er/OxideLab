@@ -9,9 +9,10 @@ use oxideterm_cloud_sync::{
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CloudSyncTab {
-    Overview,
+    Cloud,
+    Local,
+    Records,
     Configure,
-    History,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -21,6 +22,7 @@ pub enum CloudSyncSection {
     Status,
     Actions,
     Preview,
+    LocalTransfer,
     Rollback,
     History,
     RecentHistory,

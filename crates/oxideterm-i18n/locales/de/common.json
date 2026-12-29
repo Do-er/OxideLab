@@ -422,13 +422,18 @@
         "rollback_preview": "Rollback-Vorschau",
         "rollback_backups": "Rollback-Sicherungen",
         "sync_history": "Synchronisierungsverlauf",
-        "sync_coverage": "Synchronisierungsabdeckung",
+        "sync_coverage": "Enthaltene Daten",
         "sync_preflight": "Sync-Vorabprüfung",
         "sync_health": "Synchronisierungsstatus",
         "local_backup": "Lokale Sicherung und Wiederherstellung",
         "local_backup_description": "Sichern oder stellen Sie eine verschlüsselte .oxide-Datei wieder her, ohne die Cloud-Synchronisierung zu konfigurieren.",
         "notes": "Hinweise",
-        "version_info": "Versionsinfo"
+        "version_info": "Versionsinfo",
+        "sync_strategy": "Synchronisierungsstrategie",
+        "general_settings": "Allgemeine Einstellungen (geteilt)",
+        "cloud_settings": "Cloud-Sync-Einstellungen (nur Cloud)",
+        "diagnostics": "Diagnose",
+        "guide_and_notes": "Hinweise & Anleitung"
       },
       "guide": {
         "webdav_title": "Empfohlene WebDAV-Einrichtung",
@@ -576,7 +581,9 @@
         "action_upload": "Hochladen",
         "action_pull": "Abrufen",
         "action_restore": "Wiederherstellen",
-        "summary_line": "{{connections}} Verbindungen, {{forwards}} Weiterleitungen, {{quickCommands}} Schnellbefehle, {{serialProfiles}} serielle Profile, {{telnetProfiles}} Telnet-Profile, {{pluginSettingsCount}} Plugin-Einstellungen, {{sensitiveCredentials}} sensible Anmeldedaten"
+        "summary_line": "{{connections}} Verbindungen, {{forwards}} Weiterleitungen, {{quickCommands}} Schnellbefehle, {{serialProfiles}} serielle Profile, {{telnetProfiles}} Telnet-Profile, {{pluginSettingsCount}} Plugin-Einstellungen, {{sensitiveCredentials}} sensible Anmeldedaten",
+        "action_import": "Lokaler Import",
+        "action_export": "Lokaler Export"
       },
       "errors": {
         "local_forward_requires_connection": "Wählen Sie für den lokalen Export auch die Verbindungen der ausgewählten Weiterleitungsregeln aus.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "Übersicht",
         "configure": "Konfigurieren",
-        "history": "Verlauf"
+        "history": "Verlauf",
+        "cloud": "Cloud",
+        "local": "Lokal",
+        "records": "Verlauf"
       },
       "overview": {
         "recent_history": "Letzte Aktivität",
         "view_all_history": "Alle Einträge anzeigen"
+      },
+      "cloud": {
+        "auto_upload_paused": "Der automatische Upload ist wegen eines ungelösten Konflikts pausiert. Bitte zuerst eine Synchronisierungsvorschau ausführen."
+      },
+      "local": {
+        "title": "Lokale Dateiübertragung",
+        "description": "Verschlüsselte Offline-Datei exportieren oder von Festplatte importieren, ohne die Cloud-Konfiguration zu ändern.",
+        "auto_upload_notice": "Automatischer Upload ist aktiviert: Importierte Änderungen nehmen an der nächsten geplanten Cloud-Synchronisierung teil."
+      },
+      "config": {
+        "unsaved_changes": "Ungespeicherte Änderungen",
+        "discard_changes": "Verwerfen",
+        "oauth_client_id_hint": "Bitte zuerst eine Client-ID eingeben."
       }
     },
     "refresh": "Aktualisieren",

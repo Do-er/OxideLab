@@ -422,13 +422,18 @@
         "rollback_preview": "Prévia da reversão",
         "rollback_backups": "Backups de reversão",
         "sync_history": "Histórico de sincronização",
-        "sync_coverage": "Cobertura da sincronização",
+        "sync_coverage": "Dados incluídos",
         "sync_preflight": "Pré-verificação de sincronização",
         "sync_health": "Integridade da sincronização",
         "local_backup": "Backup e restauração locais",
         "local_backup_description": "Faça backup ou restaure um arquivo .oxide criptografado sem configurar a sincronização em nuvem.",
         "notes": "Observações",
-        "version_info": "Informações de versão"
+        "version_info": "Informações de versão",
+        "sync_strategy": "Estratégia de sincronização",
+        "general_settings": "Configurações gerais (compartilhadas)",
+        "cloud_settings": "Configurações da nuvem (apenas nuvem)",
+        "diagnostics": "Diagnóstico",
+        "guide_and_notes": "Notas e guia"
       },
       "guide": {
         "webdav_title": "Configuração WebDAV recomendada",
@@ -576,7 +581,9 @@
         "action_upload": "Enviar",
         "action_pull": "Baixar",
         "action_restore": "Restaurar",
-        "summary_line": "{{connections}} conexões, {{forwards}} encaminhamentos, {{quickCommands}} comandos rápidos, {{serialProfiles}} perfis seriais, {{telnetProfiles}} perfis Telnet, {{pluginSettingsCount}} configurações de plugin, {{sensitiveCredentials}} credenciais sensíveis"
+        "summary_line": "{{connections}} conexões, {{forwards}} encaminhamentos, {{quickCommands}} comandos rápidos, {{serialProfiles}} perfis seriais, {{telnetProfiles}} perfis Telnet, {{pluginSettingsCount}} configurações de plugin, {{sensitiveCredentials}} credenciais sensíveis",
+        "action_import": "Importação local",
+        "action_export": "Exportação local"
       },
       "errors": {
         "local_forward_requires_connection": "Para exportar um arquivo local, selecione também as conexões das regras de encaminhamento selecionadas.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "Visão Geral",
         "configure": "Configurar",
-        "history": "Histórico"
+        "history": "Histórico",
+        "cloud": "Nuvem",
+        "local": "Local",
+        "records": "Registro"
       },
       "overview": {
         "recent_history": "Atividade recente",
         "view_all_history": "Ver todo o histórico"
+      },
+      "cloud": {
+        "auto_upload_paused": "O envio automático está pausado devido a um conflito não resolvido. Execute uma pré-visualização para resolvê-lo."
+      },
+      "local": {
+        "title": "Transferência de arquivo local",
+        "description": "Exporte um arquivo offline criptografado ou importe do disco sem alterar a configuração na nuvem.",
+        "auto_upload_notice": "O envio automático está ativado: as alterações importadas participarão da próxima sincronização agendada."
+      },
+      "config": {
+        "unsaved_changes": "Alterações não salvas",
+        "discard_changes": "Descartar",
+        "oauth_client_id_hint": "Informe um Client ID antes de entrar."
       }
     },
     "refresh": "Atualizar",

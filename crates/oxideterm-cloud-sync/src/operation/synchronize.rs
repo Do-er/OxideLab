@@ -1356,6 +1356,7 @@ mod tests {
         let mut settings = SettingsStore::load_from_path(directory.join("settings.json")).unwrap();
         let scope = crate::SyncScope {
             app_settings_sections: vec!["localTerminal".into()],
+            include_local_terminal_env_vars: false,
             ..Default::default()
         };
         let view = ConfigurationView::collect(&connections, &forwards, &settings, &scope).unwrap();

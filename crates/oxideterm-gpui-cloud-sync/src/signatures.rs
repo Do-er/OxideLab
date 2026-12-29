@@ -21,33 +21,33 @@ pub fn cloud_sync_sections(
     active_tab: CloudSyncTab,
 ) -> Vec<CloudSyncSection> {
     let mut sections = vec![CloudSyncSection::Header];
-    if has_pending_preview {
-        sections.push(CloudSyncSection::Preview);
-    }
     match active_tab {
-        CloudSyncTab::Overview => {
+        CloudSyncTab::Cloud => {
             sections.push(CloudSyncSection::Status);
-            sections.push(CloudSyncSection::RecentHistory);
-            if !state.rollback_backups.is_empty() {
-                sections.push(CloudSyncSection::Rollback);
+            if has_pending_preview {
+                sections.push(CloudSyncSection::Preview);
             }
-        }
-        CloudSyncTab::Configure => {
-            sections.push(CloudSyncSection::ConfigConnection);
-            sections.push(CloudSyncSection::ConfigScope);
-            sections.push(CloudSyncSection::ConfigCoverage);
             if state.local_dirty {
                 sections.push(CloudSyncSection::ConfigPreflight);
             }
-            sections.push(CloudSyncSection::ConfigHealth);
-            sections.push(CloudSyncSection::ConfigNotes);
-            sections.push(CloudSyncSection::Guide);
         }
-        CloudSyncTab::History => {
-            sections.push(CloudSyncSection::History);
+        CloudSyncTab::Local => {
+            sections.push(CloudSyncSection::LocalTransfer);
+            if has_pending_preview {
+                sections.push(CloudSyncSection::Preview);
+            }
             if !state.rollback_backups.is_empty() {
                 sections.push(CloudSyncSection::Rollback);
             }
+        }
+        CloudSyncTab::Records => {
+            sections.push(CloudSyncSection::History);
+        }
+        CloudSyncTab::Configure => {
+            sections.push(CloudSyncSection::ConfigConnection);
+            sections.push(CloudSyncSection::ConfigHealth);
+            sections.push(CloudSyncSection::ConfigCoverage);
+            sections.push(CloudSyncSection::Guide);
         }
     }
     sections
@@ -86,6 +86,11 @@ pub fn cloud_sync_section_signature(
         CloudSyncSection::Actions => {
             busy.hash(&mut hasher);
             state.rollback_backups.len().hash(&mut hasher);
+        }
+        CloudSyncSection::LocalTransfer => {
+            busy.hash(&mut hasher);
+            state.settings.auto_upload_enabled.hash(&mut hasher);
+            state.last_error.is_some().hash(&mut hasher);
         }
         CloudSyncSection::Preview => {
             has_pending_preview.hash(&mut hasher);

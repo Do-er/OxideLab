@@ -85,190 +85,28 @@ impl WorkspaceApp {
 }
 
 impl CloudSyncPageRenderer {
-    pub(super) fn render_cloud_sync_recent_history(&self, cx: &mut App) -> AnyElement {
-        let recent = self
-            .cloud_sync
-            .read(cx)
-            .controller
-            .store
-            .state()
-            .sync_history
-            .iter()
-            .rev()
-            .take(3)
-            .cloned()
-            .collect::<Vec<_>>();
-        let theme = self.tokens.ui;
-        let title =
-            self.render_cloud_sync_section_title("plugin.cloud_sync.overview.recent_history", cx);
-        let view_all = self.render.inline_button(
-            "plugin.cloud_sync.overview.view_all_history",
-            self.intent_listener(CloudSyncUiIntent::SelectTab {
-                tab: CloudSyncTab::History,
-            }),
-        );
-        let body = if recent.is_empty() {
-            cloud_sync_history_empty(
-                &self.tokens,
-                self.render_display_text_with_role(
-                    SelectableTextRole::NonSelectable,
-                    "cloud-sync-recent-history",
-                    "empty",
-                    self.i18n.t("plugin.cloud_sync.history_empty"),
-                    theme.text_muted,
-                    cx,
-                ),
-            )
-        } else {
-            recent
-                .iter()
-                .fold(div().flex().flex_col().gap(px(8.0)), |list, entry| {
-                    list.child(self.render_cloud_sync_history_entry(entry, cx))
-                })
-                .into_any_element()
-        };
-        self.cloud_sync_plugin_card(self.cloud_sync_has_background())
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(title)
-                    .when(!recent.is_empty(), |header| header.child(view_all)),
-            )
-            .child(body)
-            .into_any_element()
-    }
-
-    pub(super) fn render_cloud_sync_history_entry(
-        &self,
-        entry: &CloudSyncHistoryEntry,
-        cx: &mut App,
-    ) -> AnyElement {
-        let theme = self.tokens.ui;
-        let summary = self.i18n_replace(
-            "plugin.cloud_sync.history.summary_line",
-            &[
-                ("connections", entry.summary.connections.to_string()),
-                ("forwards", entry.summary.forwards.to_string()),
-                ("quickCommands", entry.summary.quick_commands.to_string()),
-                ("serialProfiles", entry.summary.serial_profiles.to_string()),
-                ("telnetProfiles", entry.summary.telnet_profiles.to_string()),
-                (
-                    "sensitiveCredentials",
-                    entry.summary.sensitive_credentials.to_string(),
-                ),
-                (
-                    "pluginSettingsCount",
-                    entry.summary.plugin_settings_count.to_string(),
-                ),
-            ],
-        );
-        cloud_sync_history_entry(
-            &self.tokens,
-            self.render_selectable_text(
-                crate::workspace::selectable_text::selectable_text_id(
-                    "cloud-sync-history-action",
-                    (&entry.id, &entry.action),
-                ),
-                self.cloud_sync_history_action_label(&entry.action),
-                theme.text,
-                cx,
-            ),
-            self.render_selectable_text(
-                crate::workspace::selectable_text::selectable_text_id(
-                    "cloud-sync-history-summary",
-                    (&entry.id, &entry.timestamp),
-                ),
-                format!(
-                    "{} · {}",
-                    cloud_sync_format_timestamp(&entry.timestamp),
-                    summary
-                ),
-                theme.text_muted,
-                cx,
-            ),
-            entry.error.as_ref().map(|error| {
-                self.render_selectable_text(
-                    crate::workspace::selectable_text::selectable_text_id(
-                        "cloud-sync-history-error",
-                        (&entry.id, error),
-                    ),
-                    self.format_cloud_sync_error(error),
-                    theme.error,
-                    cx,
-                )
-            }),
-        )
-    }
-
-    pub(super) fn cloud_sync_history_action_label(&self, action: &str) -> String {
-        cloud_sync_history_action_label_key(action)
-            .map(|key| self.i18n.t(key))
-            .unwrap_or_else(|| action.to_string())
-    }
-
-    pub(super) fn render_cloud_sync_notes(&self, cx: &mut App) -> AnyElement {
-        let theme = self.tokens.ui;
-        let sections = self
-            .local_snapshot
-            .as_ref()
-            .ok()
-            .map(Arc::as_ref)
-            .map(|snapshot| {
-                snapshot
-                    .scope
-                    .app_settings_sections
-                    .iter()
-                    .map(|section| {
-                        cloud_sync_app_settings_section_label_key(section)
-                            .map(|key| self.i18n.t(key))
-                            .unwrap_or_else(|| section.to_string())
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" · ")
-            })
-            .filter(|sections| !sections.trim().is_empty())
-            .unwrap_or_else(|| "—".to_string());
-        self.cloud_sync_plugin_card(self.cloud_sync_has_background())
-            .child(self.render_display_text_with_role(
-                SelectableTextRole::NonSelectable,
-                "cloud-sync-notes",
-                "title",
-                self.i18n.t("plugin.cloud_sync.sections.notes"),
-                theme.text_heading,
-                cx,
-            ))
-            .child(
-                div()
-                    .text_size(px(self.tokens.metrics.ui_text_sm))
-                    .line_height(px(20.0))
-                    .text_color(rgb(theme.text_muted))
-                    .child(self.i18n_replace(
-                        "plugin.cloud_sync.native_scope_summary",
-                        &[("sections", sections)],
-                    )),
-            )
-            .into_any_element()
-    }
-
     pub(super) fn render_cloud_sync_config_preflight_card(&self, cx: &mut App) -> AnyElement {
         if self.upload_diff_items.is_empty() {
             return div().into_any_element();
         }
-        self.cloud_sync_plugin_card(self.cloud_sync_has_background())
-            .child(
-                self.render_cloud_sync_section_title(
-                    "plugin.cloud_sync.sections.sync_preflight",
-                    cx,
-                ),
-            )
-            .child(self.render_cloud_sync_section_diff_flat(
-                "cloud-sync-upload-diff",
-                "plugin.cloud_sync.preflight.upload_diff_title",
-                &self.upload_diff_items,
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(div().px(px(2.0)).child(self.render_cloud_sync_section_title(
+                "plugin.cloud_sync.sections.sync_preflight",
                 cx,
-            ))
+            )))
+            .child(
+                self.cloud_sync_plugin_card(self.cloud_sync_has_background())
+                    .child(self.render_cloud_sync_section_diff_flat(
+                        "cloud-sync-upload-diff",
+                        "plugin.cloud_sync.preflight.upload_diff_title",
+                        &self.upload_diff_items,
+                        cx,
+                    )),
+            )
             .into_any_element()
     }
 
@@ -285,32 +123,40 @@ impl CloudSyncPageRenderer {
             .collect::<Vec<_>>();
 
         let theme = self.tokens.ui;
-        self.cloud_sync_plugin_card(self.cloud_sync_has_background())
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(div().px(px(2.0)).child(self.render_cloud_sync_section_title(
+                "plugin.cloud_sync.sections.diagnostics",
+                cx,
+            )))
             .child(
-                self.render_cloud_sync_section_title("plugin.cloud_sync.sections.sync_health", cx),
-            )
-            .child(
-                div()
-                    .text_size(px(self.tokens.metrics.ui_text_xs))
-                    .text_color(rgb(theme.text_muted))
-                    .line_height(px(18.0))
-                    .child(self.render_selectable_text_scoped(
-                        "cloud-sync-health-title",
-                        "title",
-                        self.i18n.t("plugin.cloud_sync.health.title"),
-                        theme.text_muted,
-                        cx,
-                    )),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .min_w(px(0.0))
-                    .flex()
-                    .flex_wrap()
-                    .gap_x(px(16.0))
-                    .gap_y(px(0.0))
-                    .children(rows),
+                self.cloud_sync_plugin_card(self.cloud_sync_has_background())
+                    .child(
+                        div()
+                            .text_size(px(self.tokens.metrics.ui_text_xs))
+                            .text_color(rgb(theme.text_muted))
+                            .line_height(px(18.0))
+                            .child(self.render_selectable_text_scoped(
+                                "cloud-sync-health-title",
+                                "title",
+                                self.i18n.t("plugin.cloud_sync.health.title"),
+                                theme.text_muted,
+                                cx,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .min_w(px(0.0))
+                            .flex()
+                            .flex_wrap()
+                            .gap_x(px(16.0))
+                            .gap_y(px(0.0))
+                            .children(rows),
+                    ),
             )
             .into_any_element()
     }
@@ -429,14 +275,19 @@ impl CloudSyncPageRenderer {
                 ),
             |list, row| list.child(row),
         );
-        self.cloud_sync_plugin_card(self.cloud_sync_has_background())
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(div().px(px(2.0)).child(self.render_cloud_sync_section_title(
+                "plugin.cloud_sync.sections.sync_coverage",
+                cx,
+            )))
             .child(
-                self.render_cloud_sync_section_title(
-                    "plugin.cloud_sync.sections.sync_coverage",
-                    cx,
-                ),
+                self.cloud_sync_plugin_card(self.cloud_sync_has_background())
+                    .child(coverage_list),
             )
-            .child(coverage_list)
             .into_any_element()
     }
 
@@ -540,6 +391,51 @@ impl CloudSyncListRenderProjection {
         text
     }
 
+    pub(super) fn format_history_summary(
+        &self,
+        summary: &oxideterm_cloud_sync::state::CloudSyncHistorySummary,
+    ) -> String {
+        let mut parts = Vec::new();
+        let items = [
+            (summary.connections, "plugin.cloud_sync.preview.connections"),
+            (summary.forwards, "plugin.cloud_sync.preview.forwards"),
+            (
+                summary.quick_commands,
+                "plugin.cloud_sync.preview.quick_commands",
+            ),
+            (
+                summary.serial_profiles,
+                "plugin.cloud_sync.preview.serial_profiles",
+            ),
+            (
+                summary.telnet_profiles,
+                "plugin.cloud_sync.preview.telnet_profiles",
+            ),
+            (
+                summary.mosh_profiles,
+                "plugin.cloud_sync.settings.sync_mosh_profiles",
+            ),
+            (
+                summary.plugin_settings_count,
+                "plugin.cloud_sync.preview.plugin_settings",
+            ),
+            (
+                summary.sensitive_credentials,
+                "plugin.cloud_sync.preview.sensitive_credentials",
+            ),
+        ];
+        for (count, label_key) in items {
+            if count > 0 {
+                parts.push(format!("{} {}", count, self.i18n.t(label_key)));
+            }
+        }
+        if parts.is_empty() {
+            "—".to_string()
+        } else {
+            parts.join(" · ")
+        }
+    }
+
     pub(super) fn format_error(&self, error: &str) -> String {
         match cloud_sync_error_message_spec(error) {
             CloudSyncErrorMessageSpec::Raw(message) => message,
@@ -582,8 +478,8 @@ impl CloudSyncListRenderProjection {
                 SelectableTextRole::NonSelectable,
                 "cloud-sync-section-title",
                 key,
-                self.i18n.t(key).to_uppercase(),
-                self.tokens.ui.text_heading,
+                self.i18n.t(key),
+                self.tokens.ui.text,
                 cx,
             ),
         )
@@ -786,24 +682,7 @@ impl CloudSyncWorkspaceEntity {
             .map(|key| render.i18n.t(key))
             .unwrap_or_else(|| entry.action.clone());
         let timestamp = cloud_sync_format_timestamp(&entry.timestamp);
-        let summary = render.replace(
-            "plugin.cloud_sync.history.summary_line",
-            &[
-                ("connections", entry.summary.connections.to_string()),
-                ("forwards", entry.summary.forwards.to_string()),
-                ("quickCommands", entry.summary.quick_commands.to_string()),
-                ("serialProfiles", entry.summary.serial_profiles.to_string()),
-                ("telnetProfiles", entry.summary.telnet_profiles.to_string()),
-                (
-                    "sensitiveCredentials",
-                    entry.summary.sensitive_credentials.to_string(),
-                ),
-                (
-                    "pluginSettingsCount",
-                    entry.summary.plugin_settings_count.to_string(),
-                ),
-            ],
-        );
+        let summary = render.format_history_summary(&entry.summary);
         let error = entry
             .error
             .as_deref()
@@ -873,52 +752,37 @@ impl CloudSyncWorkspaceEntity {
                     }),
                 ))
             });
-        render
-            .plugin_card()
-            .child(header)
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(header.px(px(2.0)))
             .child(
-                div()
-                    .h(px(
-                        row_count as f32 * CLOUD_SYNC_ROLLBACK_BACKUP_LIST_ESTIMATED_HEIGHT
-                    ))
-                    .on_scroll(|_, _, cx| cx.stop_propagation())
-                    .child(tauri_virtual_list(
-                        state,
-                        Self::rollback_backup_list_spec(),
-                        move |index, _window, cx| {
-                            cloud_sync.update(cx, |cloud_sync, cx| {
-                                cloud_sync.render_rollback_backup_row(
-                                    index,
-                                    busy,
-                                    true,
-                                    &list_render,
-                                    cx,
-                                )
-                            })
-                        },
-                    )),
+                render.plugin_card().child(
+                    div()
+                        .h(px(
+                            row_count as f32 * CLOUD_SYNC_ROLLBACK_BACKUP_LIST_ESTIMATED_HEIGHT
+                        ))
+                        .on_scroll(|_, _, cx| cx.stop_propagation())
+                        .child(tauri_virtual_list(
+                            state,
+                            Self::rollback_backup_list_spec(),
+                            move |index, _window, cx| {
+                                cloud_sync.update(cx, |cloud_sync, cx| {
+                                    cloud_sync.render_rollback_backup_row(
+                                        index,
+                                        busy,
+                                        true,
+                                        &list_render,
+                                        cx,
+                                    )
+                                })
+                            },
+                        )),
+                ),
             )
             .into_any_element()
-    }
-
-    pub(super) fn render_recent_rollback_backups(
-        &mut self,
-        render: std::rc::Rc<CloudSyncListRenderProjection>,
-        busy: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        self.sync_rollback_rows();
-        let row_count = self.controller.store.state().rollback_backups.len();
-        if row_count == 0 {
-            return div().into_any_element();
-        }
-        let mut card = render
-            .plugin_card()
-            .child(render.section_title("plugin.cloud_sync.sections.rollback_backups", cx));
-        for index in 0..row_count.min(3) {
-            card = card.child(self.render_rollback_backup_row(index, busy, false, &render, cx));
-        }
-        card.into_any_element()
     }
 
     pub(super) fn render_history_list(
@@ -966,14 +830,7 @@ impl CloudSyncWorkspaceEntity {
             .items_center()
             .justify_between()
             .gap(px(12.0))
-            .child(render.selectable_text(
-                SelectableTextRole::NonSelectable,
-                "cloud-sync-history",
-                "title",
-                render.i18n.t("plugin.cloud_sync.sections.sync_history"),
-                render.tokens.ui.text_heading,
-                cx,
-            ))
+            .child(render.section_title("plugin.cloud_sync.sections.sync_history", cx))
             .when(row_count != 0, |header| {
                 header.child(render.inline_button(
                     "plugin.cloud_sync.actions.clear_history",
@@ -988,10 +845,13 @@ impl CloudSyncWorkspaceEntity {
                     }),
                 ))
             });
-        render
-            .plugin_card()
-            .child(header)
-            .child(body)
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(header.px(px(2.0)))
+            .child(render.plugin_card().child(body))
             .into_any_element()
     }
 }

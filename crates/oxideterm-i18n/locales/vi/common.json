@@ -422,13 +422,18 @@
         "rollback_preview": "Xem trước hoàn tác",
         "rollback_backups": "Bản sao lưu hoàn tác",
         "sync_history": "Lịch sử đồng bộ",
-        "sync_coverage": "Phạm vi được đồng bộ",
+        "sync_coverage": "Dữ liệu bao gồm",
         "sync_preflight": "Kiểm tra trước đồng bộ",
         "sync_health": "Tình trạng đồng bộ",
         "local_backup": "Sao lưu và khôi phục cục bộ",
         "local_backup_description": "Sao lưu hoặc khôi phục tệp .oxide đã mã hóa mà không cần cấu hình đồng bộ đám mây.",
         "notes": "Ghi chú",
-        "version_info": "Thông tin phiên bản"
+        "version_info": "Thông tin phiên bản",
+        "sync_strategy": "Chiến lược đồng bộ",
+        "general_settings": "Cài đặt chung (dùng chung)",
+        "cloud_settings": "Cài đặt đám mây (chỉ đám mây)",
+        "diagnostics": "Chẩn đoán",
+        "guide_and_notes": "Ghi chú & hướng dẫn"
       },
       "guide": {
         "webdav_title": "Cấu hình WebDAV khuyến nghị",
@@ -576,7 +581,9 @@
         "action_upload": "Tải lên",
         "action_pull": "Tải xuống",
         "action_restore": "Khôi phục",
-        "summary_line": "{{connections}} kết nối, {{forwards}} chuyển tiếp, {{quickCommands}} lệnh nhanh, {{serialProfiles}} hồ sơ serial, {{telnetProfiles}} hồ sơ Telnet, {{pluginSettingsCount}} cài đặt plugin, {{sensitiveCredentials}} thông tin xác thực nhạy cảm"
+        "summary_line": "{{connections}} kết nối, {{forwards}} chuyển tiếp, {{quickCommands}} lệnh nhanh, {{serialProfiles}} hồ sơ serial, {{telnetProfiles}} hồ sơ Telnet, {{pluginSettingsCount}} cài đặt plugin, {{sensitiveCredentials}} thông tin xác thực nhạy cảm",
+        "action_import": "Nhập cục bộ",
+        "action_export": "Xuất cục bộ"
       },
       "errors": {
         "local_forward_requires_connection": "Để xuất tệp cục bộ, hãy chọn cả các kết nối sở hữu quy tắc chuyển tiếp đã chọn.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "Tổng quan",
         "configure": "Cấu hình",
-        "history": "Lịch sử"
+        "history": "Lịch sử",
+        "cloud": "Đám mây",
+        "local": "Cục bộ",
+        "records": "Lịch sử"
       },
       "overview": {
         "recent_history": "Hoạt động gần đây",
         "view_all_history": "Xem tất cả lịch sử"
+      },
+      "cloud": {
+        "auto_upload_paused": "Tự động tải lên đang tạm dừng do xung đột chưa được xử lý. Hãy xem trước đồng bộ để giải quyết."
+      },
+      "local": {
+        "title": "Chuyển tệp cục bộ",
+        "description": "Xuất tệp ngoại tuyến được mã hóa hoặc nhập từ đĩa mà không thay đổi cấu hình đám mây.",
+        "auto_upload_notice": "Tự động tải lên đang bật: các thay đổi đã nhập sẽ tham gia lần đồng bộ tiếp theo."
+      },
+      "config": {
+        "unsaved_changes": "Có thay đổi chưa lưu",
+        "discard_changes": "Hoàn tác",
+        "oauth_client_id_hint": "Nhập Client ID trước khi đăng nhập."
       }
     },
     "refresh": "Làm mới",

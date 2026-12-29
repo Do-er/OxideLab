@@ -422,13 +422,18 @@
         "rollback_preview": "ロールバックプレビュー",
         "rollback_backups": "ロールバックバックアップ",
         "sync_history": "同期履歴",
-        "sync_coverage": "同期対象範囲",
+        "sync_coverage": "含まれるデータ",
         "sync_preflight": "同期前チェック",
         "sync_health": "同期ヘルス",
         "local_backup": "ローカルのバックアップと復元",
         "local_backup_description": "クラウド同期を設定せずに、暗号化された .oxide ファイルをバックアップまたは復元します。",
         "notes": "注意事項",
-        "version_info": "バージョン情報"
+        "version_info": "バージョン情報",
+        "sync_strategy": "同期戦略",
+        "general_settings": "一般設定（クラウド・ローカル共通）",
+        "cloud_settings": "クラウド同期設定（クラウド専用）",
+        "diagnostics": "診断",
+        "guide_and_notes": "説明とガイド"
       },
       "guide": {
         "webdav_title": "推奨の WebDAV 設定",
@@ -576,7 +581,9 @@
         "action_upload": "アップロード",
         "action_pull": "プル",
         "action_restore": "復元",
-        "summary_line": "{{connections}} 件の接続、{{forwards}} 件のフォワード、{{quickCommands}} 件のクイックコマンド、{{serialProfiles}} 件のシリアルプロファイル、{{telnetProfiles}} 件の Telnet プロファイル、{{pluginSettingsCount}} 件のプラグイン設定、{{sensitiveCredentials}} 件の機密資格情報"
+        "summary_line": "{{connections}} 件の接続、{{forwards}} 件のフォワード、{{quickCommands}} 件のクイックコマンド、{{serialProfiles}} 件のシリアルプロファイル、{{telnetProfiles}} 件の Telnet プロファイル、{{pluginSettingsCount}} 件のプラグイン設定、{{sensitiveCredentials}} 件の機密資格情報",
+        "action_import": "ローカルインポート",
+        "action_export": "ローカルエクスポート"
       },
       "errors": {
         "local_forward_requires_connection": "ローカルファイルにエクスポートするには、選択した転送ルールの接続も選択してください。",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "概要",
         "configure": "設定",
-        "history": "履歴"
+        "history": "履歴",
+        "cloud": "クラウド",
+        "local": "ローカル",
+        "records": "履歴"
       },
       "overview": {
         "recent_history": "最近のアクティビティ",
         "view_all_history": "すべての履歴を表示"
+      },
+      "cloud": {
+        "auto_upload_paused": "未解決の競合があるため自動アップロードは一時停止しています。同期プレビューで解決してください。"
+      },
+      "local": {
+        "title": "ローカルファイルの入出力",
+        "description": "クラウド設定を変更せずに、暗号化されたオフラインファイルをエクスポートまたはインポートできます。",
+        "auto_upload_notice": "自動アップロードが有効です：インポートした変更は次回の定期クラウド同期に含まれます。"
+      },
+      "config": {
+        "unsaved_changes": "未保存の変更があります",
+        "discard_changes": "元に戻す",
+        "oauth_client_id_hint": "ログインする前に Client ID を入力してください。"
       }
     },
     "refresh": "更新",

@@ -438,14 +438,18 @@ pub fn finish_legacy_apply_state(
         state.local_dirty = !input.applied_full_remote && snapshot.dirty.has_dirty;
         state.local_dirty_sections = Some(snapshot.dirty.dirty_sections.clone());
     }
-    state.auto_upload_blocked_by_conflict = should_trigger_upload_after;
-    if !state.auto_upload_blocked_by_conflict {
-        state.conflict_details = None;
+    if input.is_remote_source {
+        state.auto_upload_blocked_by_conflict = should_trigger_upload_after;
+        if !state.auto_upload_blocked_by_conflict {
+            state.conflict_details = None;
+        }
     }
     let action = if input.is_backup_source {
         "restore"
-    } else {
+    } else if input.is_remote_source {
         "pull"
+    } else {
+        "import"
     };
     state.append_history(CloudSyncHistoryEntry::new(
         action,

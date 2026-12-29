@@ -422,13 +422,18 @@
         "rollback_preview": "롤백 미리보기",
         "rollback_backups": "롤백 백업",
         "sync_history": "동기화 기록",
-        "sync_coverage": "동기화 범위 상세",
+        "sync_coverage": "포함된 데이터",
         "sync_preflight": "동기화 전 점검",
         "sync_health": "동기화 상태 점검",
         "local_backup": "로컬 백업 및 복원",
         "local_backup_description": "클라우드 동기화를 구성하지 않고 암호화된 .oxide 파일을 백업하거나 복원합니다.",
         "notes": "참고 사항",
-        "version_info": "버전 정보"
+        "version_info": "버전 정보",
+        "sync_strategy": "동기화 전략",
+        "general_settings": "일반 설정 (클라우드·로컬 공통)",
+        "cloud_settings": "클라우드 동기화 설정 (클라우드 전용)",
+        "diagnostics": "진단",
+        "guide_and_notes": "설명 및 안내"
       },
       "guide": {
         "webdav_title": "권장 WebDAV 설정",
@@ -576,7 +581,9 @@
         "action_upload": "업로드",
         "action_pull": "가져오기",
         "action_restore": "복원",
-        "summary_line": "연결 {{connections}}개, 포워딩 {{forwards}}개, 빠른 명령 {{quickCommands}}개, 시리얼 프로필 {{serialProfiles}}개, Telnet 프로필 {{telnetProfiles}}개, 플러그인 설정 {{pluginSettingsCount}}개, 민감한 자격 증명 {{sensitiveCredentials}}개"
+        "summary_line": "연결 {{connections}}개, 포워딩 {{forwards}}개, 빠른 명령 {{quickCommands}}개, 시리얼 프로필 {{serialProfiles}}개, Telnet 프로필 {{telnetProfiles}}개, 플러그인 설정 {{pluginSettingsCount}}개, 민감한 자격 증명 {{sensitiveCredentials}}개",
+        "action_import": "로컬 가져오기",
+        "action_export": "로컬 내보내기"
       },
       "errors": {
         "local_forward_requires_connection": "로컬 파일로 내보내려면 선택한 포워딩 규칙의 연결도 선택하세요.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "개요",
         "configure": "구성",
-        "history": "기록"
+        "history": "기록",
+        "cloud": "클라우드",
+        "local": "로컬",
+        "records": "기록"
       },
       "overview": {
         "recent_history": "최근 활동",
         "view_all_history": "모든 기록 보기"
+      },
+      "cloud": {
+        "auto_upload_paused": "해결되지 않은 충돌로 인해 자동 업로드가 일시 중지되었습니다. 동기화 미리 보기로 해결하세요."
+      },
+      "local": {
+        "title": "로컬 파일 전송",
+        "description": "클라우드 설정을 변경하지 않고 암호화된 오프라인 파일을 내보내거나 가져옵니다.",
+        "auto_upload_notice": "자동 업로드가 켜져 있습니다. 가져온 변경 사항은 다음 예약된 클라우드 동기화에 포함됩니다."
+      },
+      "config": {
+        "unsaved_changes": "저장되지 않은 변경 사항",
+        "discard_changes": "되돌리기",
+        "oauth_client_id_hint": "로그인하기 전에 Client ID를 입력하세요."
       }
     },
     "refresh": "새로고침",

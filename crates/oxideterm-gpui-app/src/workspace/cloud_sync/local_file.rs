@@ -16,12 +16,10 @@ impl WorkspaceApp {
         {
             return;
         }
-        if !self.persist_cloud_sync_configuration(false, cx) {
-            return;
-        }
         let state = self.cloud_sync.read(cx).controller.store.state();
         let hints = state.secret_hints.clone();
         let strategy = state.settings.default_conflict_strategy.clone();
+        let password_key = state.settings.password_secret_key().to_owned();
         let raw_scope = self
             .cloud_sync
             .read(cx)
@@ -158,7 +156,7 @@ impl WorkspaceApp {
                             let run = || -> anyhow::Result<Option<CloudSyncPendingPreview>> {
                                 let mut provider = CloudSyncKeychainSecretProvider::new(hints);
                                 let password = provider
-                                    .get_secret(secret_keys::SYNC_PASSWORD, SecretReadMode::Prompt)?
+                                    .get_secret(&password_key, SecretReadMode::Prompt)?
                                     .filter(|password| !password.is_empty())
                                     .ok_or_else(|| {
                                         anyhow::anyhow!(
@@ -228,11 +226,33 @@ impl WorkspaceApp {
                     }
                     Ok(Some(preview)) => workspace.finish_cloud_sync_pull_preview(preview, cx),
                     Ok(None) if exporting && !cancelled => {
+                        let summary = workspace
+                            .cloud_sync_local_snapshot(
+                                workspace.cloud_sync.read(cx).controller.store.state(),
+                                cx,
+                            )
+                            .ok()
+                            .map(|snapshot| oxideterm_cloud_sync::state::CloudSyncHistorySummary {
+                                connections: snapshot.connections_record_count,
+                                forwards: snapshot.forwards_record_count,
+                                ..Default::default()
+                            })
+                            .unwrap_or_default();
                         workspace.cloud_sync.update(cx, |cloud_sync, _| {
                             cloud_sync.view.upload_preview = None;
                             cloud_sync.view.upload_selection = None;
                             cloud_sync.controller.store.state_mut().last_error = None;
+                            cloud_sync.controller.store.state_mut().append_history(
+                                CloudSyncHistoryEntry::new(
+                                    "export",
+                                    summary,
+                                    true,
+                                    None,
+                                    None,
+                                ),
+                            );
                         });
+                        workspace.save_cloud_sync_state(cx);
                         workspace.push_cloud_sync_toast(
                             workspace.i18n.t("plugin.cloud_sync.actions.export_local"),
                             None,

@@ -338,7 +338,10 @@ mod tests {
         assert_eq!(std::fs::read(&path).ok(), before);
         let selected = view.selected(
             std::iter::empty(),
-            &crate::SyncScope::default(),
+            &crate::SyncScope {
+                sync_sensitive_credentials: false,
+                ..Default::default()
+            },
             &Default::default(),
         );
         assert!(!selected.iter().any(|resource| matches!(

@@ -474,7 +474,9 @@ mod tests {
         form.token = "draft-token".to_string();
         form.sync_password = "draft-password".to_string();
 
-        let items = cloud_sync_health_items(&form, &CloudSyncPersistedState::default());
+        let mut state = CloudSyncPersistedState::default();
+        state.sync_scope.sync_sensitive_credentials = Some(false);
+        let items = cloud_sync_health_items(&form, &state);
 
         assert!(items.iter().any(|item| {
             item.label_key == "plugin.cloud_sync.health.remote_check"

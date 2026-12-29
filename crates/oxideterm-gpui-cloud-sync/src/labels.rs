@@ -71,6 +71,8 @@ pub fn cloud_sync_history_action_label_key(action: &str) -> Option<&'static str>
         "sync" => Some("plugin.cloud_sync.causal.sync"),
         "upload" => Some("plugin.cloud_sync.history.action_upload"),
         "pull" => Some("plugin.cloud_sync.history.action_pull"),
+        "import" => Some("plugin.cloud_sync.history.action_import"),
+        "export" => Some("plugin.cloud_sync.history.action_export"),
         "restore" => Some("plugin.cloud_sync.history.action_restore"),
         _ => None,
     }

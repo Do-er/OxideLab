@@ -414,13 +414,18 @@
         "rollback_preview": "Rollback Preview",
         "rollback_backups": "Rollback Backups",
         "sync_history": "Sync History",
-        "sync_coverage": "Sync Coverage",
+        "sync_coverage": "Included data",
         "sync_preflight": "Sync preflight",
         "sync_health": "Sync health",
         "local_backup": "Local Backup and Restore",
         "local_backup_description": "Back up or restore an encrypted .oxide file without configuring cloud sync.",
         "version_info": "Version Info",
-        "notes": "Notes"
+        "notes": "Notes",
+        "sync_strategy": "Sync strategy",
+        "general_settings": "General settings (shared)",
+        "cloud_settings": "Cloud sync settings (cloud only)",
+        "diagnostics": "Diagnostics",
+        "guide_and_notes": "Notes & guide"
       },
       "guide": {
         "webdav_title": "Recommended WebDAV setup",
@@ -568,7 +573,9 @@
         "action_upload": "Upload",
         "action_pull": "Pull",
         "action_restore": "Restore",
-        "summary_line": "{{connections}} connections, {{forwards}} forwards, {{quickCommands}} quick commands, {{serialProfiles}} serial profiles, {{telnetProfiles}} Telnet profiles, {{pluginSettingsCount}} plugin settings, {{sensitiveCredentials}} sensitive credentials"
+        "summary_line": "{{connections}} connections, {{forwards}} forwards, {{quickCommands}} quick commands, {{serialProfiles}} serial profiles, {{telnetProfiles}} Telnet profiles, {{pluginSettingsCount}} plugin settings, {{sensitiveCredentials}} sensitive credentials",
+        "action_import": "Local import",
+        "action_export": "Local export"
       },
       "errors": {
         "local_forward_requires_connection": "Select the connections that own the selected forwarding rules before exporting a local file.",
@@ -922,11 +929,27 @@
       "tabs": {
         "overview": "Overview",
         "configure": "Configure",
-        "history": "History"
+        "history": "History",
+        "cloud": "Cloud",
+        "local": "Local",
+        "records": "Records"
       },
       "overview": {
         "recent_history": "Recent Activity",
         "view_all_history": "View all history"
+      },
+      "cloud": {
+        "auto_upload_paused": "Auto upload is paused due to an unresolved conflict. Run a sync preview to resolve it."
+      },
+      "local": {
+        "title": "Local file transfer",
+        "description": "Export an encrypted offline file or import from disk without changing your cloud configuration.",
+        "auto_upload_notice": "Auto upload is enabled: imported changes will participate in the next scheduled cloud sync."
+      },
+      "config": {
+        "unsaved_changes": "Unsaved changes",
+        "discard_changes": "Discard",
+        "oauth_client_id_hint": "Enter a Client ID before signing in."
       }
     },
     "native_description": "Native plugin hosting is not enabled yet.",

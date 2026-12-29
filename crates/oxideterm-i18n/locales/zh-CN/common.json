@@ -414,13 +414,18 @@
         "rollback_preview": "回滚预览",
         "rollback_backups": "回滚备份",
         "sync_history": "同步历史",
-        "sync_coverage": "同步覆盖范围",
+        "sync_coverage": "实际包含内容",
         "sync_preflight": "同步前检查",
         "sync_health": "同步健康",
         "local_backup": "本地备份与恢复",
         "local_backup_description": "无需配置云同步，即可通过加密的 .oxide 文件备份或恢复数据。",
         "version_info": "版本信息",
-        "notes": "注意事项"
+        "notes": "注意事项",
+        "sync_strategy": "同步策略",
+        "general_settings": "通用设置（云端与本地共用）",
+        "cloud_settings": "云端同步设置（仅云端使用）",
+        "diagnostics": "诊断",
+        "guide_and_notes": "说明与指南"
       },
       "guide": {
         "webdav_title": "推荐的 WebDAV 配置",
@@ -568,7 +573,9 @@
         "action_upload": "上传",
         "action_pull": "拉取",
         "action_restore": "恢复",
-        "summary_line": "{{connections}} 个连接，{{forwards}} 个转发，{{quickCommands}} 条快捷命令，{{serialProfiles}} 个串口配置，{{telnetProfiles}} 个 Telnet 配置，{{pluginSettingsCount}} 项插件设置，{{sensitiveCredentials}} 个敏感凭据"
+        "summary_line": "{{connections}} 个连接，{{forwards}} 个转发，{{quickCommands}} 条快捷命令，{{serialProfiles}} 个串口配置，{{telnetProfiles}} 个 Telnet 配置，{{pluginSettingsCount}} 项插件设置，{{sensitiveCredentials}} 个敏感凭据",
+        "action_import": "本地导入",
+        "action_export": "本地导出"
       },
       "errors": {
         "local_forward_requires_connection": "导出本地文件时，请同时选中所选转发规则所属的连接。",
@@ -922,11 +929,27 @@
       "tabs": {
         "overview": "概览",
         "configure": "配置",
-        "history": "历史"
+        "history": "历史",
+        "cloud": "云端",
+        "local": "本地",
+        "records": "记录"
       },
       "overview": {
         "recent_history": "近期活动",
         "view_all_history": "查看全部历史"
+      },
+      "cloud": {
+        "auto_upload_paused": "自动上传因存在未解决冲突已暂停，请先同步预览并处理冲突。"
+      },
+      "local": {
+        "title": "本地文件导入导出",
+        "description": "导出加密离线包或从本地文件导入，不影响当前云端配置。",
+        "auto_upload_notice": "已开启自动上传：本地导入的改动将在下次定时同步时参与云端同步。"
+      },
+      "config": {
+        "unsaved_changes": "有未保存的更改",
+        "discard_changes": "还原",
+        "oauth_client_id_hint": "请先填写 Client ID 后再登录。"
       }
     },
     "native_description": "native 插件宿主尚未启用。",

@@ -422,13 +422,18 @@
         "rollback_preview": "Vista previa de reversión",
         "rollback_backups": "Copias de reversión",
         "sync_history": "Historial de sincronización",
-        "sync_coverage": "Cobertura de sincronización",
+        "sync_coverage": "Datos incluidos",
         "sync_preflight": "Comprobación previa",
         "sync_health": "Salud de sincronización",
         "local_backup": "Copia de seguridad y restauración local",
         "local_backup_description": "Crea o restaura una copia cifrada .oxide sin configurar la sincronización en la nube.",
         "notes": "Notas",
-        "version_info": "Información de versión"
+        "version_info": "Información de versión",
+        "sync_strategy": "Estrategia de sincronización",
+        "general_settings": "Configuración general (compartida)",
+        "cloud_settings": "Configuración de la nube (solo nube)",
+        "diagnostics": "Diagnóstico",
+        "guide_and_notes": "Notas y guía"
       },
       "guide": {
         "webdav_title": "Configuración WebDAV recomendada",
@@ -576,7 +581,9 @@
         "action_upload": "Subir",
         "action_pull": "Descargar",
         "action_restore": "Restaurar",
-        "summary_line": "{{connections}} conexiones, {{forwards}} reenvíos, {{quickCommands}} comandos rápidos, {{serialProfiles}} perfiles serie, {{telnetProfiles}} perfiles Telnet, {{pluginSettingsCount}} ajustes de plugins, {{sensitiveCredentials}} credenciales sensibles"
+        "summary_line": "{{connections}} conexiones, {{forwards}} reenvíos, {{quickCommands}} comandos rápidos, {{serialProfiles}} perfiles serie, {{telnetProfiles}} perfiles Telnet, {{pluginSettingsCount}} ajustes de plugins, {{sensitiveCredentials}} credenciales sensibles",
+        "action_import": "Importación local",
+        "action_export": "Exportación local"
       },
       "errors": {
         "local_forward_requires_connection": "Para exportar un archivo local, seleccione también las conexiones de las reglas de reenvío seleccionadas.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "Resumen",
         "configure": "Configurar",
-        "history": "Historial"
+        "history": "Historial",
+        "cloud": "Nube",
+        "local": "Local",
+        "records": "Registro"
       },
       "overview": {
         "recent_history": "Actividad reciente",
         "view_all_history": "Ver todo el historial"
+      },
+      "cloud": {
+        "auto_upload_paused": "La carga automática está en pausa por un conflicto sin resolver. Ejecuta una vista previa para resolverlo."
+      },
+      "local": {
+        "title": "Transferencia de archivos locales",
+        "description": "Exporta un archivo cifrado sin conexión o importa desde el disco sin cambiar la configuración en la nube.",
+        "auto_upload_notice": "La carga automática está activada: los cambios importados participarán en la próxima sincronización programada."
+      },
+      "config": {
+        "unsaved_changes": "Cambios sin guardar",
+        "discard_changes": "Descartar",
+        "oauth_client_id_hint": "Introduce un Client ID antes de iniciar sesión."
       }
     },
     "refresh": "Actualizar",

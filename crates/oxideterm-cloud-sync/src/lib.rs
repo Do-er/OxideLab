@@ -78,6 +78,9 @@ pub const DEFAULT_APP_SETTINGS_SECTIONS: &[&str] = &[
     APP_SECTION_CONNECTIONS,
     APP_SECTION_NETWORK,
     APP_SECTION_FILE_AND_EDITOR,
+    APP_SECTION_AI,
+    APP_SECTION_LOCAL_TERMINAL,
+    APP_SECTION_NATIVE_PREFERENCES,
 ];
 
 pub mod storage_keys {
@@ -299,13 +302,13 @@ pub struct SyncScope {
     pub sync_mosh_profiles: bool,
     #[serde(default = "default_true")]
     pub sync_remote_desktop_profiles: bool,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub sync_sensitive_credentials: bool,
     #[serde(default = "default_true")]
     pub sync_app_settings: bool,
     #[serde(default = "default_app_settings_section_ids")]
     pub app_settings_sections: Vec<String>,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub include_local_terminal_env_vars: bool,
     #[serde(default = "default_true")]
     pub sync_plugin_settings: bool,
@@ -554,14 +557,14 @@ pub fn normalize_sync_scope(
             .unwrap_or(true),
         sync_sensitive_credentials: scope
             .and_then(|scope| scope.sync_sensitive_credentials)
-            .unwrap_or(false),
+            .unwrap_or(true),
         sync_app_settings: scope
             .and_then(|scope| scope.sync_app_settings)
             .unwrap_or(true),
         app_settings_sections,
         include_local_terminal_env_vars: scope
             .and_then(|scope| scope.include_local_terminal_env_vars)
-            .unwrap_or(false),
+            .unwrap_or(true),
         sync_plugin_settings: scope
             .and_then(|scope| scope.sync_plugin_settings)
             .unwrap_or(true),

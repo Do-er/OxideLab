@@ -242,9 +242,9 @@ pub fn cloud_sync_guide_card(
 
 pub fn cloud_sync_section_title(tokens: &ThemeTokens, title: AnyElement) -> AnyElement {
     div()
-        .text_size(px(tokens.metrics.ui_text_xs))
+        .text_size(px(tokens.metrics.ui_text_sm))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(rgb(tokens.ui.text_heading))
+        .text_color(rgb(tokens.ui.text))
         .child(title)
         .into_any_element()
 }
@@ -337,32 +337,23 @@ pub fn cloud_sync_tab_button(tokens: &ThemeTokens, active: bool, child: AnyEleme
 }
 
 pub fn cloud_sync_form_grid(children: impl IntoIterator<Item = AnyElement>) -> AnyElement {
-    children
-        .into_iter()
-        .fold(
-            div()
-                .w_full()
-                .min_w(px(0.0))
-                .flex()
-                .flex_wrap()
-                .gap(px(CLOUD_SYNC_FORM_GRID_GAP)),
-            |grid, child| {
-                grid.child(
-                    div()
-                        .min_w(px(CLOUD_SYNC_FORM_FIELD_MIN_WIDTH))
-                        .flex_1()
-                        .child(child),
-                )
-            },
-        )
-        .into_any_element()
+    let items: Vec<AnyElement> = children.into_iter().collect();
+    let mut list = div()
+        .w_full()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .gap(px(CLOUD_SYNC_FORM_GRID_GAP));
+    for child in items {
+        list = list.child(div().w_full().min_w(px(0.0)).child(child));
+    }
+    list.into_any_element()
 }
 
 pub fn cloud_sync_toggle_grid(
-    tokens: &ThemeTokens,
+    _tokens: &ThemeTokens,
     children: impl IntoIterator<Item = AnyElement>,
 ) -> AnyElement {
-    let theme = tokens.ui;
     children
         .into_iter()
         .fold(
@@ -371,16 +362,14 @@ pub fn cloud_sync_toggle_grid(
                 .min_w(px(0.0))
                 .flex()
                 .flex_wrap()
-                .gap(px(CLOUD_SYNC_TOGGLE_GRID_GAP)),
+                .gap_x(px(16.0))
+                .gap_y(px(6.0)),
             |grid, child| {
                 grid.child(
                     div()
-                        .min_w(px(CLOUD_SYNC_TOGGLE_OPTION_MIN_WIDTH))
+                        .min_w(px(200.0))
                         .flex_1()
-                        .rounded(px(tokens.radii.sm))
-                        .bg(rgba((theme.bg_panel << 8) | CLOUD_SYNC_SOFT_SURFACE_ALPHA))
-                        .px(px(CLOUD_SYNC_TOGGLE_OPTION_PADDING_X))
-                        .py(px(CLOUD_SYNC_TOGGLE_OPTION_PADDING_Y))
+                        .py(px(2.0))
                         .child(child),
                 )
             },
@@ -1057,20 +1046,10 @@ fn cloud_sync_toggle_with_layout(
         .min_w(px(0.0))
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(12.0))
+        .gap(px(8.0))
         .py(px(vertical_padding))
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, listener)
-        .child(
-            div()
-                .min_w(px(0.0))
-                .flex_1()
-                .text_size(px(text_size))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(theme.text))
-                .child(label),
-        )
         .child(
             div()
                 .flex_shrink_0()
@@ -1099,6 +1078,15 @@ fn cloud_sync_toggle_with_layout(
                             .child("✓"),
                     )
                 }),
+        )
+        .child(
+            div()
+                .min_w(px(0.0))
+                .flex_1()
+                .text_size(px(text_size))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgb(theme.text))
+                .child(label),
         )
         .into_any_element()
 }

@@ -78,29 +78,25 @@ impl WorkspaceApp {
             .update(cx, |cloud_sync, cx| cloud_sync.queue_dirty_refresh(cx));
     }
 
-    pub(super) fn start_cloud_sync_github_oauth(&mut self, cx: &mut Context<Self>) {
+    fn start_cloud_sync_oauth(
+        &mut self,
+        action: &'static str,
+        missing_error: &'static str,
+        select_client_id: fn(&CloudSyncSettings) -> &str,
+        provider_kind: u8,
+        cx: &mut Context<Self>,
+    ) {
         if self.cloud_sync.read(cx).operation_in_flight() {
             self.mark_cloud_sync_operation_in_progress(cx);
             return;
         }
-        self.save_cloud_sync_configuration(cx);
-        let client_id = self
-            .cloud_sync
-            .read(cx)
-            .controller
-            .store
-            .state()
-            .settings
-            .github_oauth_client_id
+        // Save silently so OAuth login does not pop a misleading "settings saved" toast.
+        self.persist_cloud_sync_configuration(false, cx);
+        let client_id = select_client_id(&self.cloud_sync.read(cx).controller.store.state().settings)
             .trim()
             .to_string();
         if client_id.is_empty() {
-            self.finish_cloud_sync_error(
-                "github_oauth",
-                "missing_github_oauth_client_id: GitHub OAuth client ID is not configured"
-                    .to_string(),
-                cx,
-            );
+            self.finish_cloud_sync_error(action, missing_error.to_string(), cx);
             return;
         }
         self.cloud_sync.update(cx, |cloud_sync, _cx| {
@@ -116,101 +112,53 @@ impl WorkspaceApp {
             .state()
             .secret_hints
             .clone();
-        let tx = self.cloud_sync.update(cx, |cloud_sync, cx| {
-            cloud_sync.begin_delivery("github_oauth", cx)
-        });
-        self.forwarding_runtime
-            .spawn(deliver_cloud_sync_github_oauth(tx, client_id, hints));
+        let tx = self
+            .cloud_sync
+            .update(cx, |cloud_sync, cx| cloud_sync.begin_delivery(action, cx));
+        match provider_kind {
+            0 => {
+                self.forwarding_runtime
+                    .spawn(deliver_cloud_sync_github_oauth(tx, client_id, hints));
+            }
+            1 => {
+                self.forwarding_runtime
+                    .spawn(deliver_cloud_sync_microsoft_oauth(tx, client_id, hints));
+            }
+            _ => {
+                self.forwarding_runtime
+                    .spawn(deliver_cloud_sync_google_oauth(tx, client_id, hints));
+            }
+        }
+    }
+
+    pub(super) fn start_cloud_sync_github_oauth(&mut self, cx: &mut Context<Self>) {
+        self.start_cloud_sync_oauth(
+            "github_oauth",
+            "missing_github_oauth_client_id: GitHub OAuth client ID is not configured",
+            |settings| &settings.github_oauth_client_id,
+            0,
+            cx,
+        );
     }
 
     pub(super) fn start_cloud_sync_microsoft_oauth(&mut self, cx: &mut Context<Self>) {
-        if self.cloud_sync.read(cx).operation_in_flight() {
-            self.mark_cloud_sync_operation_in_progress(cx);
-            return;
-        }
-        self.save_cloud_sync_configuration(cx);
-        let client_id = self
-            .cloud_sync
-            .read(cx)
-            .controller
-            .store
-            .state()
-            .settings
-            .microsoft_oauth_client_id
-            .trim()
-            .to_string();
-        if client_id.is_empty() {
-            self.finish_cloud_sync_error(
-                "microsoft_oauth",
-                "missing_microsoft_oauth_client_id: Microsoft OAuth client ID is not configured"
-                    .to_string(),
-                cx,
-            );
-            return;
-        }
-        self.cloud_sync.update(cx, |cloud_sync, _cx| {
-            cloud_sync.controller.store.state_mut().status = CloudSyncStatus::Checking;
-            cloud_sync.controller.store.state_mut().last_error = None;
-        });
-        self.save_cloud_sync_state(cx);
-        let hints = self
-            .cloud_sync
-            .read(cx)
-            .controller
-            .store
-            .state()
-            .secret_hints
-            .clone();
-        let tx = self.cloud_sync.update(cx, |cloud_sync, cx| {
-            cloud_sync.begin_delivery("microsoft_oauth", cx)
-        });
-        self.forwarding_runtime
-            .spawn(deliver_cloud_sync_microsoft_oauth(tx, client_id, hints));
+        self.start_cloud_sync_oauth(
+            "microsoft_oauth",
+            "missing_microsoft_oauth_client_id: Microsoft OAuth client ID is not configured",
+            |settings| &settings.microsoft_oauth_client_id,
+            1,
+            cx,
+        );
     }
 
     pub(super) fn start_cloud_sync_google_oauth(&mut self, cx: &mut Context<Self>) {
-        if self.cloud_sync.read(cx).operation_in_flight() {
-            self.mark_cloud_sync_operation_in_progress(cx);
-            return;
-        }
-        self.save_cloud_sync_configuration(cx);
-        let client_id = self
-            .cloud_sync
-            .read(cx)
-            .controller
-            .store
-            .state()
-            .settings
-            .google_oauth_client_id
-            .trim()
-            .to_string();
-        if client_id.is_empty() {
-            self.finish_cloud_sync_error(
-                "google_oauth",
-                "missing_google_oauth_client_id: Google OAuth client ID is not configured"
-                    .to_string(),
-                cx,
-            );
-            return;
-        }
-        self.cloud_sync.update(cx, |cloud_sync, _cx| {
-            cloud_sync.controller.store.state_mut().status = CloudSyncStatus::Checking;
-            cloud_sync.controller.store.state_mut().last_error = None;
-        });
-        self.save_cloud_sync_state(cx);
-        let hints = self
-            .cloud_sync
-            .read(cx)
-            .controller
-            .store
-            .state()
-            .secret_hints
-            .clone();
-        let tx = self.cloud_sync.update(cx, |cloud_sync, cx| {
-            cloud_sync.begin_delivery("google_oauth", cx)
-        });
-        self.forwarding_runtime
-            .spawn(deliver_cloud_sync_google_oauth(tx, client_id, hints));
+        self.start_cloud_sync_oauth(
+            "google_oauth",
+            "missing_google_oauth_client_id: Google OAuth client ID is not configured",
+            |settings| &settings.google_oauth_client_id,
+            2,
+            cx,
+        );
     }
 
     pub(in crate::workspace) fn start_cloud_sync_check_with_options(
@@ -562,12 +510,7 @@ impl WorkspaceApp {
             }),
             CloudSyncUiIntent::SelectTab { tab } => {
                 let tab = *tab;
-                if self.cloud_sync.read(cx).view.active_tab == CloudSyncTab::Configure
-                    && tab != CloudSyncTab::Configure
-                    && !self.persist_cloud_sync_configuration(false, cx)
-                {
-                    return;
-                }
+                // Keep unsaved drafts intact across tab switches instead of silently saving.
                 let changed = self.cloud_sync.update(cx, |cloud_sync, cx| {
                     if cloud_sync.view.active_tab == tab {
                         return false;
@@ -585,14 +528,25 @@ impl WorkspaceApp {
                 }
                 self.clear_cloud_sync_select_focus(cx);
             }
+            CloudSyncUiIntent::DiscardConfiguration => {
+                self.discard_cloud_sync_configuration(cx);
+            }
+            CloudSyncUiIntent::ToggleTechDetails => {
+                self.cloud_sync.update(cx, |cloud_sync, cx| {
+                    cloud_sync.view.tech_details_expanded = !cloud_sync.view.tech_details_expanded;
+                    cx.notify();
+                });
+            }
+            CloudSyncUiIntent::ExportLocalFile => {
+                self.start_cloud_sync_local_file(true, false, cx);
+            }
+            CloudSyncUiIntent::ImportLocalFile => {
+                self.start_cloud_sync_local_file(false, false, cx);
+            }
             CloudSyncUiIntent::StartGithubOauth => self.start_cloud_sync_github_oauth(cx),
             CloudSyncUiIntent::StartMicrosoftOauth => self.start_cloud_sync_microsoft_oauth(cx),
             CloudSyncUiIntent::StartGoogleOauth => self.start_cloud_sync_google_oauth(cx),
             CloudSyncUiIntent::StartUploadPreview => self.start_cloud_sync_upload_preview(cx),
-            CloudSyncUiIntent::PullPreview => self.start_cloud_sync_pull_preview(cx),
-            CloudSyncUiIntent::RestoreLatestBackup => {
-                self.open_cloud_sync_restore_confirm(None, cx);
-            }
             CloudSyncUiIntent::SaveConfiguration => self.save_cloud_sync_configuration(cx),
             CloudSyncUiIntent::ApplyPreview => self.open_cloud_sync_import_confirm(cx),
             CloudSyncUiIntent::StartUpload => {
@@ -606,7 +560,6 @@ impl WorkspaceApp {
                 self.start_cloud_sync_upload_with_options(false, false, false, cx);
             }
             CloudSyncUiIntent::ForceUpload => self.open_cloud_sync_force_upload_confirm(cx),
-            CloudSyncUiIntent::FinishScopeEdit => self.finish_cloud_sync_scope_edit(cx),
             CloudSyncUiIntent::BeginInputSelection {
                 input,
                 event,

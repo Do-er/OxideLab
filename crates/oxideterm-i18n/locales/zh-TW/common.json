@@ -422,13 +422,18 @@
         "rollback_preview": "回滾預覽",
         "rollback_backups": "回滾備份",
         "sync_history": "同步歷程",
-        "sync_coverage": "同步覆蓋範圍",
+        "sync_coverage": "實際包含內容",
         "sync_preflight": "同步前檢查",
         "sync_health": "同步健康狀態",
         "local_backup": "本機備份與還原",
         "local_backup_description": "無需設定雲端同步，即可透過加密的 .oxide 檔案備份或還原資料。",
         "notes": "注意事項",
-        "version_info": "版本資訊"
+        "version_info": "版本資訊",
+        "sync_strategy": "同步策略",
+        "general_settings": "一般設定（雲端與本機共用）",
+        "cloud_settings": "雲端同步設定（僅雲端使用）",
+        "diagnostics": "診斷",
+        "guide_and_notes": "說明與指南"
       },
       "guide": {
         "webdav_title": "建議的 WebDAV 設定",
@@ -576,7 +581,9 @@
         "action_upload": "上傳",
         "action_pull": "拉取",
         "action_restore": "還原",
-        "summary_line": "{{connections}} 個連線，{{forwards}} 個轉送，{{quickCommands}} 條快捷命令，{{serialProfiles}} 個序列埠設定，{{telnetProfiles}} 個 Telnet 設定，{{pluginSettingsCount}} 項外掛偏好設定，{{sensitiveCredentials}} 個敏感憑證"
+        "summary_line": "{{connections}} 個連線，{{forwards}} 個轉送，{{quickCommands}} 條快捷命令，{{serialProfiles}} 個序列埠設定，{{telnetProfiles}} 個 Telnet 設定，{{pluginSettingsCount}} 項外掛偏好設定，{{sensitiveCredentials}} 個敏感憑證",
+        "action_import": "本機匯入",
+        "action_export": "本機匯出"
       },
       "errors": {
         "local_forward_requires_connection": "匯出本機檔案時，請同時選取所選轉送規則所屬的連線。",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "概覽",
         "configure": "設定",
-        "history": "歷史"
+        "history": "歷史",
+        "cloud": "雲端",
+        "local": "本機",
+        "records": "紀錄"
       },
       "overview": {
         "recent_history": "近期活動",
         "view_all_history": "查看所有歷史"
+      },
+      "cloud": {
+        "auto_upload_paused": "自動上傳因存在未解決衝突已暫停，請先同步預覽並處理衝突。"
+      },
+      "local": {
+        "title": "本機檔案匯入匯出",
+        "description": "匯出加密離線封裝或從本機檔案匯入，不影響目前雲端設定。",
+        "auto_upload_notice": "已開啟自動上傳：本機匯入的變更將在下次排程同步時參與雲端同步。"
+      },
+      "config": {
+        "unsaved_changes": "有未儲存的變更",
+        "discard_changes": "還原",
+        "oauth_client_id_hint": "請先填寫 Client ID 後再登入。"
       }
     },
     "refresh": "重新整理",

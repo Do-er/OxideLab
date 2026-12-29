@@ -85,14 +85,6 @@ impl WorkspaceApp {
         );
     }
 
-    pub(super) fn finish_cloud_sync_scope_edit(&mut self, cx: &mut Context<Self>) {
-        // Scope edits are Entity-owned; the root only refreshes external source
-        // projections and persists the resulting Cloud Sync state.
-        self.refresh_cloud_sync_local_dirty_state(cx);
-        self.save_cloud_sync_state(cx);
-        cx.notify();
-    }
-
     pub(super) fn open_cloud_sync_import_confirm(&mut self, cx: &mut Context<Self>) {
         if self.cloud_sync.read(cx).view.pending_preview.is_none() {
             return;
@@ -221,15 +213,10 @@ impl WorkspaceApp {
             Some(CloudSyncConfirm::ClearBackups) => self.clear_cloud_sync_rollback_backups(cx),
             Some(CloudSyncConfirm::ClearHistory) => self.clear_cloud_sync_history(cx),
             Some(CloudSyncConfirm::EnableSensitiveSync) => {
-                self.cloud_sync.update(cx, |cloud_sync, _cx| {
-                    cloud_sync
-                        .controller
-                        .store
-                        .state_mut()
-                        .sync_scope
-                        .sync_sensitive_credentials = Some(true);
+                self.cloud_sync.update(cx, |cloud_sync, cx| {
+                    cloud_sync.view.scope_draft.sync_sensitive_credentials = Some(true);
+                    cx.notify();
                 });
-                self.finish_cloud_sync_scope_edit(cx);
             }
             None => {}
         }

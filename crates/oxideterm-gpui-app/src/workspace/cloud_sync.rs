@@ -186,6 +186,8 @@ impl CloudSyncControllerState {
 /// Owns Cloud Sync form drafts, navigation, dialogs, previews, and virtual-list caches.
 pub(super) struct CloudSyncViewState {
     pub(super) form: CloudSyncFormDraft,
+    pub(super) scope_draft: RawSyncScope,
+    pub(super) tech_details_expanded: bool,
     pub(super) local_file_mode: bool,
     pub(super) local_file_task: Option<Task<()>>,
     section_rows: Vec<CloudSyncSection>,
@@ -224,7 +226,7 @@ impl CloudSyncViewState {
         }
     }
 
-    fn new(settings: &CloudSyncSettings) -> Self {
+    fn new(settings: &CloudSyncSettings, sync_scope: &RawSyncScope) -> Self {
         // Cloud Sync is a variable-height browser page with optional preview
         // and rollback sections; keep it on the shared section-list path.
         let section_list_state = ListState::new(
@@ -258,6 +260,8 @@ impl CloudSyncViewState {
 
         Self {
             form: CloudSyncFormDraft::from_settings(settings),
+            scope_draft: sync_scope.clone(),
+            tech_details_expanded: false,
             local_file_mode: settings.local_file_mode,
             local_file_task: None,
             section_rows: Vec::new(),
@@ -284,17 +288,18 @@ impl CloudSyncViewState {
             upload_preview: None,
             preview_selection: None,
             upload_selection: None,
-            active_tab: CloudSyncTab::Overview,
-            previous_tab: CloudSyncTab::Overview,
+            active_tab: CloudSyncTab::Cloud,
+            previous_tab: CloudSyncTab::Cloud,
         }
     }
 }
 
 fn cloud_sync_tab_index(tab: CloudSyncTab) -> usize {
     match tab {
-        CloudSyncTab::Overview => 0,
-        CloudSyncTab::Configure => 1,
-        CloudSyncTab::History => 2,
+        CloudSyncTab::Local => 0,
+        CloudSyncTab::Cloud => 1,
+        CloudSyncTab::Records => 2,
+        CloudSyncTab::Configure => 3,
     }
 }
 
@@ -320,9 +325,11 @@ pub(super) enum CloudSyncUiIntent {
     StartUploadPreview,
     ViewRemote,
     ChooseDirection(oxideterm_cloud_sync::operation::SyncDirection),
-    PullPreview,
-    RestoreLatestBackup,
     SaveConfiguration,
+    DiscardConfiguration,
+    ToggleTechDetails,
+    ExportLocalFile,
+    ImportLocalFile,
     ApplyPreview,
     ApplyCausal,
     CancelCausal,
@@ -332,7 +339,6 @@ pub(super) enum CloudSyncUiIntent {
     },
     StartUpload,
     ForceUpload,
-    FinishScopeEdit,
     BeginInputSelection {
         input: SettingsInput,
         event: MouseDownEvent,
@@ -381,6 +387,26 @@ impl CloudSyncWorkspaceEntity {
         self.controller.delivery_rx.is_some()
             || self.controller.active_action.is_some()
             || self.view.local_file_task.is_some()
+    }
+
+    pub(super) fn is_form_dirty(&self) -> bool {
+        let state = self.controller.store.state();
+        let (draft_settings, _) = cloud_sync_settings_from_form(&self.view.form);
+        let mut persisted = state.settings.clone();
+        persisted.local_file_mode = false;
+        persisted.sync_password_ref = None;
+        let settings_changed = draft_settings != persisted;
+        let secrets_touched = self.view.form.token_touched
+            || self.view.form.git_token_touched
+            || self.view.form.basic_username_touched
+            || self.view.form.basic_password_touched
+            || self.view.form.access_key_id_touched
+            || self.view.form.secret_access_key_touched
+            || self.view.form.session_token_touched
+            || self.view.form.sync_password_touched;
+        let draft_scope = normalize_sync_scope(Some(&self.view.scope_draft), &[]);
+        let saved_scope = normalize_sync_scope(Some(&state.sync_scope), &[]);
+        settings_changed || secrets_touched || draft_scope != saved_scope
     }
 
     pub(in crate::workspace) fn ai_snapshot(&self) -> serde_json::Value {
@@ -433,7 +459,7 @@ impl CloudSyncWorkspaceEntity {
         cx: &mut Context<Self>,
     ) -> Self {
         // Build the form projection before moving the loaded store into the controller.
-        let view = CloudSyncViewState::new(&store.state().settings);
+        let view = CloudSyncViewState::new(&store.state().settings, &store.state().sync_scope);
         let delivery_wake = crate::workspace::delivery::ActiveDeliveryWake::default();
         let release_wake = delivery_wake.clone();
         cx.on_release(move |_, _| {
@@ -498,29 +524,44 @@ impl CloudSyncWorkspaceEntity {
         )
     }
 
-    fn has_pending_preview(&self) -> bool {
+    fn has_cloud_preview(&self) -> bool {
         self.view.causal_summary.is_some()
-            || self.view.pending_preview.is_some()
-            || self.view.upload_preview.is_some()
+            || matches!(
+                self.view.pending_preview.as_ref(),
+                Some(CloudSyncPendingPreview::Structured(_))
+                    | Some(CloudSyncPendingPreview::Legacy {
+                        source: CloudSyncPreviewSource::Remote,
+                        ..
+                    })
+            )
+    }
+
+    fn has_local_preview(&self) -> bool {
+        self.view.upload_preview.is_some()
+            || matches!(
+                self.view.pending_preview.as_ref(),
+                Some(CloudSyncPendingPreview::Legacy {
+                    source: CloudSyncPreviewSource::LocalFile
+                        | CloudSyncPreviewSource::Backup { .. },
+                    ..
+                })
+            )
+    }
+
+    fn has_pending_preview(&self) -> bool {
+        match self.view.active_tab {
+            CloudSyncTab::Cloud => self.has_cloud_preview(),
+            CloudSyncTab::Local => self.has_local_preview(),
+            CloudSyncTab::Records | CloudSyncTab::Configure => false,
+        }
     }
 
     fn sections(&self) -> Vec<CloudSyncSection> {
-        let mut sections = cloud_sync_sections(
+        cloud_sync_sections(
             self.controller.store.state(),
             self.has_pending_preview(),
             self.view.active_tab,
-        );
-        if self.view.local_file_mode {
-            sections.retain(|section| {
-                !matches!(
-                    section,
-                    CloudSyncSection::Guide
-                        | CloudSyncSection::ConfigHealth
-                        | CloudSyncSection::ConfigNotes
-                )
-            });
-        }
-        sections
+        )
     }
 
     fn section_signature(&self, section: CloudSyncSection) -> u64 {
@@ -547,7 +588,12 @@ impl CloudSyncWorkspaceEntity {
             summary.has_remote.hash(&mut preview);
             self.view.causal_choices.hash(&mut preview);
         }
-        signature ^ u64::from(self.view.local_file_mode) ^ preview.finish()
+        self.view.tech_details_expanded.hash(&mut preview);
+        self.is_form_dirty().hash(&mut preview);
+        self.view.form.auto_upload_enabled.hash(&mut preview);
+        self.view.scope_draft.sync_app_settings.hash(&mut preview);
+        self.view.scope_draft.app_settings_sections.hash(&mut preview);
+        signature ^ preview.finish()
     }
 
     fn sync_section_rows(&mut self) {
@@ -736,27 +782,7 @@ fn is_cloud_sync_remote_changed_before_upload(error: &str) -> bool {
         .starts_with("remote_changed_before_upload")
 }
 
-const CLOUD_SYNC_TW_ALPHA_10: u32 = 0x1a;
-const CLOUD_SYNC_TW_ALPHA_40: u32 = 0x66;
-const CLOUD_SYNC_TW_ALPHA_50: u32 = 0x80;
-const CLOUD_SYNC_BG_ACTIVE_THEME_ALPHA: u32 = 0x66;
-const CLOUD_SYNC_BG_ACTIVE_BORDER_HALF_ALPHA: u32 = 0x60;
 const CLOUD_SYNC_SECTION_DIFF_ITEM_MIN_WIDTH: f32 = 320.0;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum CloudSyncActionTone {
-    Accent,
-    Muted,
-}
-
-impl CloudSyncActionTone {
-    fn color(self, tokens: &oxideterm_theme::ThemeTokens) -> u32 {
-        match self {
-            Self::Accent => tokens.ui.accent,
-            Self::Muted => tokens.ui.text_muted,
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CloudSyncTone {
@@ -826,29 +852,6 @@ fn cloud_sync_root_bg(color: u32, has_background: bool) -> Rgba {
     } else {
         rgb(color)
     }
-}
-
-// Tauri switches bg-theme-* surfaces to alpha-backed colors under
-// data-bg-active; Cloud Sync mirrors the plugin manager's native helpers.
-fn cloud_sync_theme_panel_bg(color: u32, has_background: bool) -> Rgba {
-    cloud_sync_theme_card_bg(color, has_background)
-}
-
-fn cloud_sync_theme_card_bg(color: u32, has_background: bool) -> Rgba {
-    oxideterm_gpui_ui::surface::color_for_background(
-        color,
-        has_background,
-        CLOUD_SYNC_BG_ACTIVE_THEME_ALPHA,
-    )
-}
-
-fn cloud_sync_theme_border_half(color: u32, has_background: bool) -> Rgba {
-    oxideterm_gpui_ui::surface::color_for_background_or_alpha(
-        color,
-        has_background,
-        CLOUD_SYNC_BG_ACTIVE_BORDER_HALF_ALPHA,
-        CLOUD_SYNC_TW_ALPHA_50,
-    )
 }
 
 fn cloud_sync_theme_alpha(color: u32, alpha: u32) -> Rgba {

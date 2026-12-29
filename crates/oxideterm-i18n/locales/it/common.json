@@ -422,13 +422,18 @@
         "rollback_preview": "Anteprima rollback",
         "rollback_backups": "Backup di rollback",
         "sync_history": "Cronologia sincronizzazione",
-        "sync_coverage": "Copertura sincronizzazione",
+        "sync_coverage": "Dati inclusi",
         "sync_preflight": "Controllo pre-sincronizzazione",
         "sync_health": "Stato sincronizzazione",
         "local_backup": "Backup e ripristino locali",
         "local_backup_description": "Esegui il backup o il ripristino di un file .oxide crittografato senza configurare la sincronizzazione cloud.",
         "notes": "Note",
-        "version_info": "Informazioni versione"
+        "version_info": "Informazioni versione",
+        "sync_strategy": "Strategia di sincronizzazione",
+        "general_settings": "Impostazioni generali (condivise)",
+        "cloud_settings": "Impostazioni cloud (solo cloud)",
+        "diagnostics": "Diagnostica",
+        "guide_and_notes": "Note e guida"
       },
       "guide": {
         "webdav_title": "Configurazione WebDAV consigliata",
@@ -576,7 +581,9 @@
         "action_upload": "Caricamento",
         "action_pull": "Scaricamento",
         "action_restore": "Ripristino",
-        "summary_line": "{{connections}} connessioni, {{forwards}} inoltri, {{quickCommands}} comandi rapidi, {{serialProfiles}} profili seriali, {{telnetProfiles}} profili Telnet, {{pluginSettingsCount}} impostazioni plugin, {{sensitiveCredentials}} credenziali sensibili"
+        "summary_line": "{{connections}} connessioni, {{forwards}} inoltri, {{quickCommands}} comandi rapidi, {{serialProfiles}} profili seriali, {{telnetProfiles}} profili Telnet, {{pluginSettingsCount}} impostazioni plugin, {{sensitiveCredentials}} credenziali sensibili",
+        "action_import": "Importazione locale",
+        "action_export": "Esportazione locale"
       },
       "errors": {
         "local_forward_requires_connection": "Per esportare un file locale, seleziona anche le connessioni delle regole di inoltro selezionate.",
@@ -930,11 +937,27 @@
       "tabs": {
         "overview": "Panoramica",
         "configure": "Configura",
-        "history": "Cronologia"
+        "history": "Cronologia",
+        "cloud": "Cloud",
+        "local": "Locale",
+        "records": "Registro"
       },
       "overview": {
         "recent_history": "Attività recente",
         "view_all_history": "Vedi tutta la cronologia"
+      },
+      "cloud": {
+        "auto_upload_paused": "Il caricamento automatico è in pausa per un conflitto irrisolto. Esegui un'anteprima per risolverlo."
+      },
+      "local": {
+        "title": "Trasferimento file locale",
+        "description": "Esporta un file offline crittografato o importa dal disco senza modificare la configurazione cloud.",
+        "auto_upload_notice": "Il caricamento automatico è attivo: le modifiche importate parteciperanno alla prossima sincronizzazione."
+      },
+      "config": {
+        "unsaved_changes": "Modifiche non salvate",
+        "discard_changes": "Annulla",
+        "oauth_client_id_hint": "Inserisci un Client ID prima di accedere."
       }
     },
     "refresh": "Aggiorna",
