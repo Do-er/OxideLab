@@ -19,6 +19,8 @@ struct Counts {
     probes: AtomicUsize,
     payloads: AtomicUsize,
     authentications: AtomicUsize,
+    active_channels: AtomicUsize,
+    closed_channels: AtomicUsize,
 }
 
 struct Peer {
@@ -51,8 +53,20 @@ impl server::Handler for Peer {
         reply: server::ChannelOpenHandle,
         _: &mut server::Session,
     ) -> Result<(), Self::Error> {
+        self.counts.active_channels.fetch_add(1, Ordering::SeqCst);
         self.channels.insert(channel.id(), channel);
         reply.accept().await;
+        Ok(())
+    }
+
+    async fn channel_close(
+        &mut self,
+        channel: ChannelId,
+        _: &mut server::Session,
+    ) -> Result<(), Self::Error> {
+        self.counts.active_channels.fetch_sub(1, Ordering::SeqCst);
+        self.counts.closed_channels.fetch_add(1, Ordering::SeqCst);
+        self.channels.remove(&channel);
         Ok(())
     }
 
@@ -333,6 +347,50 @@ async fn shell_sampling_drains_overflow_before_the_next_sample() {
     );
     replacement.close().await.unwrap();
     assert_eq!(counts.authentications.load(Ordering::SeqCst), 1);
+    server.abort();
+}
+
+async fn wait_for_channel_counts(counts: &Counts, active: usize, closed: usize) {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while counts.active_channels.load(Ordering::SeqCst) != active
+            || counts.closed_channels.load(Ordering::SeqCst) != closed
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("remote channels must reach the expected open and close counts");
+}
+
+#[tokio::test]
+async fn dropped_sampling_shell_and_timed_out_command_release_server_channels() {
+    let (handle, counts, server) = fixture(Mode::Exec).await;
+
+    let abandoned = handle
+        .open_sampling_shell_channel("", false, Duration::from_secs(1))
+        .await
+        .unwrap();
+    assert_eq!(counts.active_channels.load(Ordering::SeqCst), 1);
+    drop(abandoned);
+    wait_for_channel_counts(&counts, 0, 1).await;
+
+    let result = handle
+        .run_command("withhold-response", Duration::from_millis(50), 4096)
+        .await;
+    assert!(matches!(result, Err(SshTransportError::Timeout)));
+    wait_for_channel_counts(&counts, 0, 2).await;
+
+    let mut explicit = handle
+        .open_sampling_shell_channel("", false, Duration::from_secs(1))
+        .await
+        .unwrap();
+    explicit.close().await.unwrap();
+    drop(explicit);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(counts.closed_channels.load(Ordering::SeqCst), 3);
+    assert_eq!(counts.active_channels.load(Ordering::SeqCst), 0);
+
+    handle.clear_physical().await;
     server.abort();
 }
 

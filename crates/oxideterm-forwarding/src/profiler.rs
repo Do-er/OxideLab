@@ -251,6 +251,8 @@ async fn profiler_loop(
                         tracing::warn!(
                             "port detection profiler sample failed for {connection_id} ({consecutive_failures}/{PROFILER_MAX_CONSECUTIVE_FAILURES}): {error}"
                         );
+                        // Close before reopening: dropping an unclosed shell leaves the remote session allocated.
+                        let _ = tokio::time::timeout(PROFILER_CHANNEL_OPEN_TIMEOUT, shell.close()).await;
                         if let Ok(new_shell) = open_profiler_shell(&ssh_connection, init_command)
                             .await
                         {

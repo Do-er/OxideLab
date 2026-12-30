@@ -787,8 +787,9 @@ impl Drop for RegistryConsumerGuard {
 }
 
 pub struct SshShellChannel {
-    channel: Channel<client::Msg>,
+    channel: Option<Channel<client::Msg>>,
     with_pty: bool,
+    closed: bool,
 }
 
 struct ShellSampleCapture<'a> {
@@ -847,12 +848,19 @@ impl SshShellChannel {
         max_output_size: usize,
     ) -> Result<String, SshTransportError> {
         // PTY gateways consume terminal Enter (CR), while pipe shells consume LF.
+        if self.closed || self.channel.is_none() {
+            return Err(SshTransportError::Channel(
+                "sampling shell channel is closed".to_string(),
+            ));
+        }
         let input: std::borrow::Cow<'_, str> = if self.with_pty {
             std::borrow::Cow::Owned(command.replace("\r\n", "\n").replace('\n', "\r"))
         } else {
             std::borrow::Cow::Borrowed(command)
         };
         self.channel
+            .as_ref()
+            .expect("sampling shell channel checked above")
             .data(input.as_bytes())
             .await
             .map_err(|error| SshTransportError::Channel(error.to_string()))?;
@@ -860,7 +868,13 @@ impl SshShellChannel {
         let mut capture = ShellSampleCapture::new(end_marker, max_output_size);
         let result = tokio::time::timeout(timeout, async {
             loop {
-                match self.channel.wait().await {
+                match self
+                    .channel
+                    .as_mut()
+                    .expect("sampling shell channel stays owned while open")
+                    .wait()
+                    .await
+                {
                     Some(ChannelMsg::Data { data }) => {
                         // Continue draining after overflow so this persistent shell stays framed.
                         if capture.feed(&data) {
@@ -894,7 +908,7 @@ impl SshShellChannel {
 
         if result.is_err() && capture.overflow {
             // Only retire the sampling channel, never the shared SSH connection.
-            let _ = tokio::time::timeout(timeout, self.channel.close()).await;
+            let _ = self.close().await;
         }
         if capture.overflow {
             return Err(SshTransportError::SampleOutputLimit {
@@ -918,10 +932,39 @@ impl SshShellChannel {
     }
 
     pub async fn close(&mut self) -> Result<(), SshTransportError> {
-        self.channel
-            .close()
-            .await
-            .map_err(|error| SshTransportError::Channel(error.to_string()))
+        if self.closed {
+            return Ok(());
+        }
+        let result = match self.channel.as_ref() {
+            Some(channel) => channel
+                .close()
+                .await
+                .map_err(|error| SshTransportError::Channel(error.to_string())),
+            None => Ok(()),
+        };
+        if result.is_ok() {
+            self.closed = true;
+        }
+        result
+    }
+}
+
+impl Drop for SshShellChannel {
+    fn drop(&mut self) {
+        if self.closed {
+            return;
+        }
+        let Some(channel) = self.channel.take() else {
+            return;
+        };
+        // Dropping a russh channel sends no CHANNEL_CLOSE. Sampler tasks can be
+        // aborted or their open future cancelled mid-select, which would otherwise
+        // strand the remote session in MaxSessions until the transport disconnects.
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                let _ = tokio::time::timeout(Duration::from_secs(5), channel.close()).await;
+            });
+        }
     }
 }
 

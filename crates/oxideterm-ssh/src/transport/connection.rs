@@ -335,14 +335,14 @@ impl SshConnectionHandle {
                 .await
                 .map_err(|error| SshTransportError::Channel(error.to_string()))?
         };
-        channel
-            .exec(true, command)
-            .await
-            .map_err(|error| SshTransportError::Channel(error.to_string()))?;
+        if let Err(error) = channel.exec(true, command).await {
+            let _ = channel.close().await;
+            return Err(SshTransportError::Channel(error.to_string()));
+        }
 
         let mut output = Vec::new();
         let mut exit_status = None;
-        tokio::time::timeout(timeout, async {
+        let collected = tokio::time::timeout(timeout, async {
             while let Some(message) = channel.wait().await {
                 match message {
                     ChannelMsg::Data { data } => {
@@ -369,9 +369,9 @@ impl SshConnectionHandle {
                 }
             }
         })
-        .await
-        .map_err(|_| SshTransportError::Timeout)?;
+        .await;
         let _ = channel.close().await;
+        collected.map_err(|_| SshTransportError::Timeout)?;
 
         if let Some(status) = exit_status
             && status != 0
@@ -617,7 +617,11 @@ impl SshConnectionHandle {
             .map_err(|_| SshTransportError::Timeout)?
             .map_err(|error| SshTransportError::Channel(error.to_string()))?;
         // Keep ownership outside initialization's timeout so cancellation can close the channel.
-        let mut shell = SshShellChannel { channel, with_pty };
+        let mut shell = SshShellChannel {
+            channel: Some(channel),
+            with_pty,
+            closed: false,
+        };
         let initialized = tokio::time::timeout_at(
             deadline,
             Self::initialize_sampling_shell(&mut shell, init_command),
@@ -641,6 +645,8 @@ impl SshConnectionHandle {
             // Sampling scripts can exceed the terminal's canonical input limit.
             shell
                 .channel
+                .as_ref()
+                .expect("sampling shell channel is open during initialization")
                 .request_pty(
                     true,
                     "xterm",
@@ -655,6 +661,8 @@ impl SshConnectionHandle {
         }
         shell
             .channel
+            .as_ref()
+            .expect("sampling shell channel is open during initialization")
             .request_shell(with_pty)
             .await
             .map_err(|error| SshTransportError::Channel(error.to_string()))?;
@@ -696,6 +704,8 @@ impl SshConnectionHandle {
         if !init_command.is_empty() {
             shell
                 .channel
+                .as_ref()
+                .expect("sampling shell channel is open during initialization")
                 .data(init_command.as_bytes())
                 .await
                 .map_err(|error| SshTransportError::Channel(error.to_string()))?;

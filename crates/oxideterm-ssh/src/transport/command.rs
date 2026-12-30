@@ -127,11 +127,19 @@ impl SshConnectionHandle {
         let result = tokio::time::timeout(timeout, async {
             shell
                 .channel
+                .as_ref()
+                .expect("command shell stays open until its result completes")
                 .data(input.as_bytes())
                 .await
                 .map_err(|_| SshTransportError::CommandOutcomeUnknown)?;
             loop {
-                match shell.channel.wait().await {
+                match shell
+                    .channel
+                    .as_mut()
+                    .expect("command shell stays open until its result completes")
+                    .wait()
+                    .await
+                {
                     Some(ChannelMsg::Data { data }) => {
                         capture.data(&data);
                         if capture.complete() {
