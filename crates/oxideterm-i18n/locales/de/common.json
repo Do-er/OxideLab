@@ -370,8 +370,8 @@
         "pull_preview": "Abrufen und Vorschau",
         "force_upload": "Hochladen erzwingen",
         "pull_first": "Zuerst abrufen",
-        "import_preview": "Importvorschau",
-        "cancel_preview": "Vorschau abbrechen",
+        "import_preview": "Import bestätigen",
+        "cancel_preview": "Abbrechen",
         "restore_backup": "Sicherung wiederherstellen",
         "restore_selected_backup": "Ausgewählte Sicherung wiederherstellen",
         "delete_backup": "Sicherung löschen",
@@ -430,8 +430,8 @@
         "notes": "Hinweise",
         "version_info": "Versionsinfo",
         "sync_strategy": "Synchronisierungsstrategie",
-        "general_settings": "Allgemeine Einstellungen (geteilt)",
-        "cloud_settings": "Cloud-Sync-Einstellungen (nur Cloud)",
+        "general_settings": "Allgemeine Einstellungen",
+        "cloud_settings": "Cloud-Einstellungen",
         "diagnostics": "Diagnose",
         "guide_and_notes": "Hinweise & Anleitung"
       },
@@ -592,7 +592,7 @@
         "missing_namespace": "Konfigurieren Sie den Namespace oder das Pfadpräfix vor der Synchronisierung.",
         "missing_backend_token": "Konfigurieren Sie das Backend-Zugriffstoken vor der Synchronisierung.",
         "http_unauthorized": "Der Remote-Dienst hat 401 Unauthorized zurückgegeben. Prüfen Sie den WebDAV-Basic-Benutzernamen/das Passwort oder das Zugriffstoken.",
-        "network_request_failed": "Netzwerkanfrage fehlgeschlagen. Dies bedeutet normalerweise, dass der Remote-Dienst die Anfrage abgelehnt hat, das Netzwerk nicht verfügbar ist oder die aktuelle OxideLab-Version noch auf Browser-Fetch zurückfällt und eine CORS-Einschränkung aufgetreten ist.",
+        "network_request_failed": "Netzwerkanforderung fehlgeschlagen. Bitte prüfen Sie Ihre Netzwerkverbindung und die Erreichbarkeit des Remote-Dienstes.",
         "missing_git_repository": "Konfigurieren Sie das Git-Repository vor der Synchronisierung.",
         "missing_s3_bucket": "Konfigurieren Sie den S3 Bucket vor der Synchronisierung.",
         "missing_s3_region": "Konfigurieren Sie die S3-Region vor der Synchronisierung.",
@@ -760,7 +760,7 @@
         "section_ai": "KI",
         "section_local_terminal": "Lokales Terminal",
         "section_native_preferences": "Native Einstellungen",
-        "local_changes_warning": "Lokale nicht synchronisierte Änderungen sind noch vorhanden. Das Plugin erstellt vor dem Import eine Rollback-Sicherung.",
+        "local_changes_warning": "Es gibt noch nicht synchronisierte lokale Änderungen. Vor dem Import wird eine Rollback-Sicherung erstellt.",
         "records_header": "Geplante Änderungen auf Datensatzebene",
         "more_items": "...und {{count}} weitere",
         "record_import": "{{name}}: als neue Verbindung importieren",
@@ -821,10 +821,8 @@
       "history_empty": "Noch kein Synchronisierungsverlauf.",
       "native_description": "Verschlüsselte, selbst gehostete Synchronisierung für OxideLab.",
       "native_scope_summary": "Standardmäßig synchronisierte App-Bereiche: {{sections}}.",
-      "native_service_pending": "Der integrierte Synchronisierungsdienst wird mit der Kompatibilitätsschicht verbunden.",
-      "native_service_ready": "Der integrierte Synchronisierungsdienst ist mit der Kompatibilitätsschicht verbunden.",
       "health": {
-        "title": "Vorabprüfungen",
+        "title": "Integritätsprüfung",
         "status_pass": "Bereit",
         "status_warning": "Prüfen",
         "status_fail": "Blockiert",
@@ -935,15 +933,12 @@
         "setting_field": "Einstellungsfeld"
       },
       "tabs": {
-        "overview": "Übersicht",
         "configure": "Konfigurieren",
-        "history": "Verlauf",
         "cloud": "Cloud",
         "local": "Lokal",
         "records": "Verlauf"
       },
       "overview": {
-        "recent_history": "Letzte Aktivität",
         "view_all_history": "Alle Einträge anzeigen"
       },
       "cloud": {

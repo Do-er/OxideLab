@@ -370,8 +370,8 @@
         "pull_preview": "가져와서 미리보기",
         "force_upload": "강제 업로드",
         "pull_first": "먼저 가져오기",
-        "import_preview": "가져오기 미리보기",
-        "cancel_preview": "미리보기 취소",
+        "import_preview": "가져오기 확인",
+        "cancel_preview": "취소",
         "restore_backup": "백업 복원",
         "restore_selected_backup": "선택한 백업 복원",
         "delete_backup": "백업 삭제",
@@ -430,8 +430,8 @@
         "notes": "참고 사항",
         "version_info": "버전 정보",
         "sync_strategy": "동기화 전략",
-        "general_settings": "일반 설정 (클라우드·로컬 공통)",
-        "cloud_settings": "클라우드 동기화 설정 (클라우드 전용)",
+        "general_settings": "일반 설정",
+        "cloud_settings": "클라우드 설정",
         "diagnostics": "진단",
         "guide_and_notes": "설명 및 안내"
       },
@@ -592,7 +592,7 @@
         "missing_namespace": "동기화를 실행하기 전에 Namespace 또는 경로 접두사를 설정하세요.",
         "missing_backend_token": "동기화를 실행하기 전에 백엔드 액세스 토큰을 설정하세요.",
         "http_unauthorized": "원격 서비스가 401 Unauthorized를 반환했습니다. WebDAV Basic 사용자 이름/비밀번호 또는 액세스 토큰을 확인하세요.",
-        "network_request_failed": "네트워크 요청이 실패했습니다. 원격 서비스가 요청을 거부했거나, 네트워크를 사용할 수 없거나, 현재 OxideLab 버전이 브라우저 fetch로 대체되면서 CORS 제한에 해당할 수 있습니다.",
+        "network_request_failed": "네트워크 요청에 실패했습니다. 네트워크 연결과 원격 서비스 주소를 확인하세요.",
         "missing_git_repository": "동기화를 실행하기 전에 Git 저장소를 설정하세요.",
         "missing_s3_bucket": "동기화를 실행하기 전에 S3 Bucket을 설정하세요.",
         "missing_s3_region": "동기화를 실행하기 전에 S3 Region을 설정하세요.",
@@ -760,7 +760,7 @@
         "section_ai": "AI",
         "section_local_terminal": "로컬 터미널",
         "section_native_preferences": "네이티브 환경설정",
-        "local_changes_warning": "로컬에 미동기화 변경 사항이 있습니다. 플러그인이 가져오기 전에 롤백 백업을 생성합니다.",
+        "local_changes_warning": "아직 동기화되지 않은 로컬 변경 사항이 있습니다. 가져오기 전에 롤백 백업이 생성됩니다.",
         "records_header": "예정된 레코드 수준 변경",
         "more_items": "...외 {{count}}개",
         "record_import": "{{name}}: 새 연결로 가져오기",
@@ -821,10 +821,8 @@
       "history_empty": "아직 동기화 기록이 없습니다.",
       "native_description": "OxideLab용 암호화된 자체 호스팅 동기화입니다.",
       "native_scope_summary": "기본으로 동기화되는 앱 섹션: {{sections}}.",
-      "native_service_pending": "내장 동기화 서비스를 호환성 계층에 연결하는 중입니다.",
-      "native_service_ready": "내장 동기화 서비스가 호환성 계층에 연결되었습니다.",
       "health": {
-        "title": "사전 점검",
+        "title": "상태 확인",
         "status_pass": "준비됨",
         "status_warning": "확인 필요",
         "status_fail": "차단됨",
@@ -935,15 +933,12 @@
         "setting_field": "설정 필드"
       },
       "tabs": {
-        "overview": "개요",
         "configure": "구성",
-        "history": "기록",
         "cloud": "클라우드",
         "local": "로컬",
         "records": "기록"
       },
       "overview": {
-        "recent_history": "최근 활동",
         "view_all_history": "모든 기록 보기"
       },
       "cloud": {

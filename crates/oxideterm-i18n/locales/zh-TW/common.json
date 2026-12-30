@@ -370,8 +370,8 @@
         "pull_preview": "拉取並預覽",
         "force_upload": "強制上傳",
         "pull_first": "先拉取",
-        "import_preview": "匯入預覽",
-        "cancel_preview": "取消預覽",
+        "import_preview": "確認匯入",
+        "cancel_preview": "取消",
         "restore_backup": "還原備份",
         "restore_selected_backup": "還原所選備份",
         "delete_backup": "刪除備份",
@@ -430,8 +430,8 @@
         "notes": "注意事項",
         "version_info": "版本資訊",
         "sync_strategy": "同步策略",
-        "general_settings": "一般設定（雲端與本機共用）",
-        "cloud_settings": "雲端同步設定（僅雲端使用）",
+        "general_settings": "通用設定",
+        "cloud_settings": "雲端設定",
         "diagnostics": "診斷",
         "guide_and_notes": "說明與指南"
       },
@@ -442,7 +442,7 @@
         "http_json_description": "Endpoint 填入你的服務根網址，命名空間填入一個用於存放加密快照串流的名稱即可。",
         "step_choose_backend": "先選擇與你的伺服器對應的後端類型。",
         "step_fill_fields": "填好連線欄位，以及用於加密匯出 .oxide 快照的同步密碼。",
-        "step_save": "先點儲存設定，讓 secret 進入宿主的安全儲存。",
+        "step_save": "先點儲存設定，讓憑證進入宿主的安全儲存。",
         "step_check": "再點檢查遠端。首次使用時，如果顯示「遠端還沒有可用快照」是正常的。",
         "step_upload": "然後點立即上傳，在遠端建立第一份加密快照。",
         "step_pull": "在另一台裝置上使用相同的後端設定和同步密碼，再點拉取並預覽後匯入。",
@@ -559,13 +559,13 @@
         "plugin_settings_selected_detail": "已選取外掛：{{plugins}}",
         "plugin_settings_disabled_detail": "目前同步範圍已排除外掛設定。",
         "sensitive_credentials_enabled_detail": "加密後的敏感憑據物件會參與同步。",
-        "sensitive_credentials_disabled_detail": "連線密碼、金鑰密碼、託管私鑰、AI 金鑰和提權憑據會被排除，直到啟用敏感憑據同步。"
+        "sensitive_credentials_disabled_detail": "連線密碼、金鑰口令、託管私鑰、AI 金鑰和提權憑證會被排除，直到啟用敏感憑證同步。"
       },
       "notes": {
         "upload_only": "自動同步只會自動上傳。發現遠端更新後，仍然需要使用者明確確認。",
         "untrusted_remote": "遠端儲存預設視為不可信。伺服器只保存加密後的 .oxide blob。",
-        "secrets_not_synced": "密碼、passphrase 和外掛程式 secret 不會以伺服器可讀明文形式上傳。",
-        "secrets_leave_blank": "面板載入時不會主動回填 secret。保持為空表示沿用已儲存的值，輸入新值則會取代已儲存的 secret。",
+        "secrets_not_synced": "密碼、金鑰口令和外掛程式憑證不會以伺服器可讀明文形式上傳。",
+        "secrets_leave_blank": "面板載入時不會主動回填憑證。保持為空表示沿用已儲存的值，輸入新值則會取代已儲存的憑證。",
         "backend_dropbox": "Dropbox 會把命名空間欄位當作資料夾路徑使用，並要求提供應用程式存取權杖。",
         "backend_git": "Git 後端使用相容 GitHub Contents API 的介面。Endpoint 填 API 根網址，儲存庫填 owner/repo，分支填目標分支，命名空間則作為儲存庫內的選用資料夾前綴。",
         "backend_s3": "S3 相容後端會把 Endpoint 當作服務根網址，Bucket 當作容器，命名空間則作為選用物件前綴。",
@@ -592,7 +592,7 @@
         "missing_namespace": "請先設定命名空間或路徑前綴，再執行同步。",
         "missing_backend_token": "請先設定後端存取權杖，再執行同步。",
         "http_unauthorized": "遠端返回 401 Unauthorized。請檢查 WebDAV Basic 使用者名稱/密碼或存取權杖。",
-        "network_request_failed": "網路要求失敗。這通常表示遠端服務拒絕了要求、目前網路無法使用，或者目前 OxideLab 版本仍在回退到瀏覽器 fetch 並觸發了跨域限制。",
+        "network_request_failed": "網路要求失敗。請檢查網路連線與遠端服務位址是否可達。",
         "missing_git_repository": "請先設定 Git 儲存庫，再執行同步。",
         "missing_s3_bucket": "請先設定 S3 Bucket，再執行同步。",
         "missing_s3_region": "請先設定 S3 Region，再執行同步。",
@@ -606,9 +606,9 @@
         "remote_not_found": "遠端還沒有可用快照。",
         "rollback_backup_too_large": "本機回滾備份過大，無法安全儲存（目前 {{size}}，上限 {{limit}}）。",
         "rollback_backup_missing": "目前沒有可還原的本機回滾備份。",
-        "secret_unlock_required": "自動上傳繼續前，需要先透過一次手動操作解鎖已儲存的同步 secret。",
+        "secret_unlock_required": "自動上傳繼續前，需要先透過一次手動操作解鎖已儲存的同步憑證。",
         "secret_access_cancelled": "存取系統鑰匙圈時被取消。請重試該操作，並完成 Touch ID 或系統驗證。",
-        "secret_access_failed": "讀取安全儲存中的 secret 失敗。",
+        "secret_access_failed": "讀取安全儲存中的憑證失敗。",
         "preflight_failed": "匯出預檢查失敗，請先確認所有必需的 key material 都可用。",
         "missing_gist_id": "請先設定 GitHub Gist ID，再執行同步。",
         "missing_github_oauth_client_id": "請先設定 GitHub OAuth Client ID，再啟動裝置登入。",
@@ -672,11 +672,11 @@
         "upload_failed_title": "上傳失敗",
         "pull_success_title": "遠端快照已匯入",
         "pull_success_description": "匯入 {{imported}} 項，合併 {{merged}} 項。",
-        "sensitive_restore_description": "已還原 {{passwords}} 個密碼、{{keyPassphrases}} 個金鑰密碼、{{managedKeys}} 個託管金鑰、{{managedKeyPassphrases}} 個託管金鑰密碼、{{privilegeCredentials}} 個提權憑證和 {{aiKeys}} 個 AI 金鑰。已略過 {{skippedCredentials}} 個憑證和 {{skippedAiKeys}} 個 AI 金鑰。 工作階段與代理憑證：還原 {{profileCredentials}} 項、清除 {{clearedProfileCredentials}} 項、略過 {{skippedProfileCredentials}} 項。",
+        "sensitive_restore_description": "已還原 {{passwords}} 個密碼、{{keyPassphrases}} 個金鑰口令、{{managedKeys}} 個託管金鑰、{{managedKeyPassphrases}} 個託管金鑰口令、{{privilegeCredentials}} 個提權憑證和 {{aiKeys}} 個 AI 金鑰。已略過 {{skippedCredentials}} 個憑證和 {{skippedAiKeys}} 個 AI 金鑰。工作階段與代理憑證：還原 {{profileCredentials}} 項、清除 {{clearedProfileCredentials}} 項、略過 {{skippedProfileCredentials}} 項。",
         "pull_failed_title": "拉取失敗",
-        "secret_cleared_title": "已清除已儲存的 secret",
+        "secret_cleared_title": "已清除已儲存的憑證",
         "secret_cleared_description": "已刪除 {{label}} 的已儲存值。",
-        "secret_cleared_failed_title": "清除已儲存的 secret 失敗",
+        "secret_cleared_failed_title": "清除已儲存的憑證失敗",
         "rollback_backup_available": "目前保留了一份本機回滾備份，如有需要可以還原之前的狀態。",
         "restore_success_title": "本機備份已還原",
         "restore_success_description": "已從回滾備份匯入 {{imported}} 項，合併 {{merged}} 項。",
@@ -760,7 +760,7 @@
         "section_ai": "AI",
         "section_local_terminal": "本機終端",
         "section_native_preferences": "原生偏好",
-        "local_changes_warning": "本機仍有未同步改動。外掛程式會在匯入前先建立一份回滾備份。",
+        "local_changes_warning": "本機仍有未同步改動。匯入前會先建立一份回滾備份。",
         "records_header": "預計執行的紀錄層級變更",
         "more_items": "...以及另外 {{count}} 項",
         "record_import": "{{name}}：作為新連線匯入",
@@ -772,14 +772,14 @@
         "toggle_sensitive_credentials": "匯入敏感憑證（{{count}}）",
         "sensitive_summary_title": "敏感憑證",
         "profile_credential_actions": "{{name}}：{{stored}} 項已儲存憑證，{{cleared}} 項刪除請求。",
-        "sensitive_remote_summary": "遠端加密憑證包含 {{connections}} 個連線記錄和 {{portableSecrets}} 個可攜密鑰。具體值一律隱藏。",
-        "sensitive_upload_summary": "將上傳 {{passwords}} 個密碼、{{keyPassphrases}} 個密鑰口令、{{managedKeys}} 個託管密鑰、{{managedKeyPassphrases}} 個託管密鑰口令和 {{portableSecrets}} 個可攜密鑰。"
+        "sensitive_remote_summary": "遠端加密憑證包含 {{connections}} 個連線記錄和 {{portableSecrets}} 個可遷移憑證。具體值一律隱藏。",
+        "sensitive_upload_summary": "將上傳 {{passwords}} 個密碼、{{keyPassphrases}} 個金鑰口令、{{managedKeys}} 個託管金鑰、{{managedKeyPassphrases}} 個託管金鑰口令和 {{portableSecrets}} 個可遷移憑證。"
       },
       "confirm": {
         "import_title": "確認匯入遠端快照？",
         "force_upload_title": "確認強制覆寫遠端快照？",
         "force_upload_description": "即使遠端快照已由其他裝置修改，也會以選取的本機資料取代。其他裝置的遠端變更可能遺失。",
-        "clear_secret_title": "確認清除已儲存的 secret？",
+        "clear_secret_title": "確認清除已儲存的憑證？",
         "clear_secret_description": "這會從安全儲存中刪除 {{label}} 的已儲存值，而且無法復原。",
         "restore_backup_title": "確認還原之前的本機備份？",
         "restore_backup_description": "這會匯入 {{createdAt}} 建立的回滾備份，並使用 replace 模式還原。",
@@ -790,7 +790,7 @@
         "clear_history_title": "確認清除同步歷史？",
         "clear_history_description": "這只會清除本機同步歷史記錄，不會修改遠端快照或回滾備份。",
         "enable_sensitive_sync_title": "要啟用敏感憑證同步嗎？",
-        "enable_sensitive_sync_description": "這會將連線密碼、金鑰密碼、受管理私鑰、AI 金鑰和提權憑證放入加密的雲端同步物件中上傳。共用或不可信的同步儲存空間建議保持關閉。"
+        "enable_sensitive_sync_description": "這會將連線密碼、金鑰口令、託管私鑰、AI 金鑰和提權憑證放入加密的雲端同步物件中上傳。共用或不可信的同步儲存空間建議保持關閉。"
       },
       "snapshot_description": "Oxide 雲端同步快照",
       "placeholders": {
@@ -821,10 +821,8 @@
       "history_empty": "尚無同步記錄。",
       "native_description": "用於 OxideLab 的加密自託管同步。",
       "native_scope_summary": "預設同步的應用程式區段：{{sections}}。",
-      "native_service_pending": "正在將內建同步服務連接到相容層。",
-      "native_service_ready": "內建同步服務已連接到相容層。",
       "health": {
-        "title": "同步前檢查",
+        "title": "健康檢查",
         "status_pass": "可用",
         "status_warning": "需注意",
         "status_fail": "已阻擋",
@@ -935,15 +933,12 @@
         "setting_field": "設定欄位"
       },
       "tabs": {
-        "overview": "概覽",
         "configure": "設定",
-        "history": "歷史",
         "cloud": "雲端",
         "local": "本機",
         "records": "紀錄"
       },
       "overview": {
-        "recent_history": "近期活動",
         "view_all_history": "查看所有歷史"
       },
       "cloud": {

@@ -370,8 +370,8 @@
         "pull_preview": "Descargar y previsualizar",
         "force_upload": "Forzar subida",
         "pull_first": "Descargar primero",
-        "import_preview": "Vista previa de importación",
-        "cancel_preview": "Cancelar vista previa",
+        "import_preview": "Confirmar importación",
+        "cancel_preview": "Cancelar",
         "restore_backup": "Restaurar copia de seguridad",
         "restore_selected_backup": "Restaurar copia seleccionada",
         "delete_backup": "Eliminar copia",
@@ -430,8 +430,8 @@
         "notes": "Notas",
         "version_info": "Información de versión",
         "sync_strategy": "Estrategia de sincronización",
-        "general_settings": "Configuración general (compartida)",
-        "cloud_settings": "Configuración de la nube (solo nube)",
+        "general_settings": "Ajustes generales",
+        "cloud_settings": "Ajustes de la nube",
         "diagnostics": "Diagnóstico",
         "guide_and_notes": "Notas y guía"
       },
@@ -592,7 +592,7 @@
         "missing_namespace": "Configure el Namespace o el prefijo de ruta antes de sincronizar.",
         "missing_backend_token": "Configure el token de acceso del backend antes de sincronizar.",
         "http_unauthorized": "El servicio remoto devolvió 401 Unauthorized. Compruebe el usuario/contraseña Basic de WebDAV o el token de acceso.",
-        "network_request_failed": "La solicitud de red falló. Esto suele significar que el servicio remoto rechazó la solicitud, la red no está disponible, o la versión actual de OxideLab todavía recurre al fetch del navegador y encontró una restricción CORS.",
+        "network_request_failed": "Error en la solicitud de red. Comprueba tu conexión a internet y que el servicio remoto esté accesible.",
         "missing_git_repository": "Configure el repositorio Git antes de sincronizar.",
         "missing_s3_bucket": "Configure el Bucket S3 antes de sincronizar.",
         "missing_s3_region": "Configure la región S3 antes de sincronizar.",
@@ -760,7 +760,7 @@
         "section_ai": "IA",
         "section_local_terminal": "Terminal local",
         "section_native_preferences": "Preferencias nativas",
-        "local_changes_warning": "Hay cambios locales sin sincronizar. El plugin creará una copia de respaldo antes de importar.",
+        "local_changes_warning": "Aún hay cambios locales sin sincronizar. Se creará una copia de seguridad de reversión antes de importar.",
         "records_header": "Cambios planificados a nivel de registro",
         "more_items": "...y {{count}} más",
         "record_import": "{{name}}: importar como nueva conexión",
@@ -821,10 +821,8 @@
       "history_empty": "Aún no hay historial de sincronización.",
       "native_description": "Sincronización cifrada y autohospedada para OxideLab.",
       "native_scope_summary": "Secciones de la app sincronizadas de forma predeterminada: {{sections}}.",
-      "native_service_pending": "El servicio de sincronización integrado se está conectando a la capa de compatibilidad.",
-      "native_service_ready": "El servicio de sincronización integrado está conectado a la capa de compatibilidad.",
       "health": {
-        "title": "Comprobaciones previas",
+        "title": "Comprobación de estado",
         "status_pass": "Listo",
         "status_warning": "Revisar",
         "status_fail": "Bloqueado",
@@ -935,15 +933,12 @@
         "setting_field": "Campo de ajuste"
       },
       "tabs": {
-        "overview": "Resumen",
         "configure": "Configurar",
-        "history": "Historial",
         "cloud": "Nube",
         "local": "Local",
         "records": "Registro"
       },
       "overview": {
-        "recent_history": "Actividad reciente",
         "view_all_history": "Ver todo el historial"
       },
       "cloud": {

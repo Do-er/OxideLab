@@ -370,8 +370,8 @@
         "pull_preview": "Récupérer et prévisualiser",
         "force_upload": "Forcer l'envoi",
         "pull_first": "Récupérer d'abord",
-        "import_preview": "Aperçu de l'import",
-        "cancel_preview": "Annuler l'aperçu",
+        "import_preview": "Confirmer l'importation",
+        "cancel_preview": "Annuler",
         "restore_backup": "Restaurer la sauvegarde",
         "restore_selected_backup": "Restaurer la sauvegarde sélectionnée",
         "delete_backup": "Supprimer la sauvegarde",
@@ -430,8 +430,8 @@
         "notes": "Remarques",
         "version_info": "Informations de version",
         "sync_strategy": "Stratégie de synchronisation",
-        "general_settings": "Paramètres généraux (partagés)",
-        "cloud_settings": "Paramètres cloud (cloud uniquement)",
+        "general_settings": "Paramètres généraux",
+        "cloud_settings": "Paramètres cloud",
         "diagnostics": "Diagnostics",
         "guide_and_notes": "Notes et guide"
       },
@@ -592,7 +592,7 @@
         "missing_namespace": "Configurez le Namespace ou le préfixe de chemin avant de synchroniser.",
         "missing_backend_token": "Configurez le jeton d'accès du backend avant de synchroniser.",
         "http_unauthorized": "Le service distant a renvoyé 401 Unauthorized. Vérifiez le nom d'utilisateur/mot de passe Basic WebDAV ou le jeton d'accès.",
-        "network_request_failed": "La requête réseau a échoué. Cela signifie généralement que le service distant a rejeté la requête, que le réseau est indisponible, ou que la version actuelle d'OxideLab utilise encore le fetch du navigateur et a rencontré une restriction CORS.",
+        "network_request_failed": "Échec de la requête réseau. Veuillez vérifier votre connexion réseau et l'accessibilité du service distant.",
         "missing_git_repository": "Configurez le dépôt Git avant de synchroniser.",
         "missing_s3_bucket": "Configurez le Bucket S3 avant de synchroniser.",
         "missing_s3_region": "Configurez la région S3 avant de synchroniser.",
@@ -760,7 +760,7 @@
         "section_ai": "IA",
         "section_local_terminal": "Terminal local",
         "section_native_preferences": "Préférences natives",
-        "local_changes_warning": "Des modifications locales non synchronisées sont encore présentes. Le plugin créera une sauvegarde de restauration avant l'import.",
+        "local_changes_warning": "Des modifications locales non synchronisées sont encore présentes. Une sauvegarde de restauration sera créée avant l'importation.",
         "records_header": "Modifications prévues au niveau des enregistrements",
         "more_items": "...et {{count}} autres",
         "record_import": "{{name}} : importer comme nouvelle connexion",
@@ -821,10 +821,8 @@
       "history_empty": "Aucun historique de synchronisation pour le moment.",
       "native_description": "Synchronisation chiffrée auto-hébergée pour OxideLab.",
       "native_scope_summary": "Sections de l'application synchronisées par défaut : {{sections}}.",
-      "native_service_pending": "Le service de synchronisation intégré est en cours de connexion à la couche de compatibilité.",
-      "native_service_ready": "Le service de synchronisation intégré est connecté à la couche de compatibilité.",
       "health": {
-        "title": "Vérifications préalables",
+        "title": "Vérification de l'état",
         "status_pass": "Prêt",
         "status_warning": "À vérifier",
         "status_fail": "Bloqué",
@@ -935,15 +933,12 @@
         "setting_field": "Champ de réglage"
       },
       "tabs": {
-        "overview": "Aperçu",
         "configure": "Configurer",
-        "history": "Historique",
         "cloud": "Cloud",
         "local": "Local",
         "records": "Journal"
       },
       "overview": {
-        "recent_history": "Activité récente",
         "view_all_history": "Voir tout l'historique"
       },
       "cloud": {

@@ -288,8 +288,8 @@ impl CloudSyncViewState {
             upload_preview: None,
             preview_selection: None,
             upload_selection: None,
-            active_tab: CloudSyncTab::Cloud,
-            previous_tab: CloudSyncTab::Cloud,
+            active_tab: CloudSyncTab::Local,
+            previous_tab: CloudSyncTab::Local,
         }
     }
 }

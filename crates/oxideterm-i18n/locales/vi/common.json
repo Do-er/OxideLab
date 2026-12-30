@@ -370,8 +370,8 @@
         "pull_preview": "Tải xuống và xem trước",
         "force_upload": "Buộc tải lên",
         "pull_first": "Tải xuống trước",
-        "import_preview": "Xem trước nhập",
-        "cancel_preview": "Hủy xem trước",
+        "import_preview": "Xác nhận nhập",
+        "cancel_preview": "Hủy",
         "restore_backup": "Khôi phục bản sao lưu",
         "restore_selected_backup": "Khôi phục bản sao lưu đã chọn",
         "delete_backup": "Xóa bản sao lưu",
@@ -430,8 +430,8 @@
         "notes": "Ghi chú",
         "version_info": "Thông tin phiên bản",
         "sync_strategy": "Chiến lược đồng bộ",
-        "general_settings": "Cài đặt chung (dùng chung)",
-        "cloud_settings": "Cài đặt đám mây (chỉ đám mây)",
+        "general_settings": "Cài đặt chung",
+        "cloud_settings": "Cài đặt đám mây",
         "diagnostics": "Chẩn đoán",
         "guide_and_notes": "Ghi chú & hướng dẫn"
       },
@@ -592,7 +592,7 @@
         "missing_namespace": "Cấu hình namespace hoặc tiền tố đường dẫn trước khi đồng bộ.",
         "missing_backend_token": "Cấu hình token truy cập backend trước khi đồng bộ.",
         "http_unauthorized": "Dịch vụ từ xa trả về 401 Unauthorized. Hãy kiểm tra tên người dùng/mật khẩu Basic WebDAV hoặc token truy cập.",
-        "network_request_failed": "Yêu cầu mạng thất bại. Điều này thường có nghĩa là dịch vụ từ xa đã từ chối yêu cầu, mạng không khả dụng, hoặc phiên bản OxideLab hiện tại vẫn đang dùng browser fetch dự phòng và gặp hạn chế CORS.",
+        "network_request_failed": "Yêu cầu mạng thất bại. Vui lòng kiểm tra kết nối mạng và đảm bảo dịch vụ từ xa có thể truy cập được.",
         "missing_git_repository": "Cấu hình kho Git trước khi đồng bộ.",
         "missing_s3_bucket": "Cấu hình bucket S3 trước khi đồng bộ.",
         "missing_s3_region": "Cấu hình khu vực S3 trước khi đồng bộ.",
@@ -760,7 +760,7 @@
         "section_ai": "AI",
         "section_local_terminal": "Terminal cục bộ",
         "section_native_preferences": "Tùy chọn native",
-        "local_changes_warning": "Vẫn còn thay đổi cục bộ chưa đồng bộ. Plugin sẽ tạo bản sao lưu khôi phục trước khi nhập.",
+        "local_changes_warning": "Vẫn còn thay đổi cục bộ chưa đồng bộ. Một bản sao lưu khôi phục sẽ được tạo trước khi nhập.",
         "records_header": "Các thay đổi cấp bản ghi dự kiến",
         "more_items": "...và thêm {{count}} mục",
         "record_import": "{{name}}: nhập như kết nối mới",
@@ -821,10 +821,8 @@
       "history_empty": "Chưa có lịch sử đồng bộ.",
       "native_description": "Đồng bộ tự lưu trữ được mã hóa cho OxideLab.",
       "native_scope_summary": "Các phần ứng dụng được đồng bộ mặc định: {{sections}}.",
-      "native_service_pending": "Dịch vụ đồng bộ tích hợp đang được kết nối với lớp tương thích.",
-      "native_service_ready": "Dịch vụ đồng bộ tích hợp đã kết nối với lớp tương thích.",
       "health": {
-        "title": "Kiểm tra trước",
+        "title": "Kiểm tra trạng thái",
         "status_pass": "Sẵn sàng",
         "status_warning": "Cần chú ý",
         "status_fail": "Bị chặn",
@@ -935,15 +933,12 @@
         "setting_field": "Trường cài đặt"
       },
       "tabs": {
-        "overview": "Tổng quan",
         "configure": "Cấu hình",
-        "history": "Lịch sử",
         "cloud": "Đám mây",
         "local": "Cục bộ",
         "records": "Lịch sử"
       },
       "overview": {
-        "recent_history": "Hoạt động gần đây",
         "view_all_history": "Xem tất cả lịch sử"
       },
       "cloud": {

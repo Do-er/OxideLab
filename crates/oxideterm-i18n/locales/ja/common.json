@@ -370,8 +370,8 @@
         "pull_preview": "プルしてプレビュー",
         "force_upload": "強制アップロード",
         "pull_first": "先にプル",
-        "import_preview": "インポートプレビュー",
-        "cancel_preview": "プレビューをキャンセル",
+        "import_preview": "インポートを確認",
+        "cancel_preview": "キャンセル",
         "restore_backup": "バックアップを復元",
         "restore_selected_backup": "選択したバックアップを復元",
         "delete_backup": "バックアップを削除",
@@ -430,8 +430,8 @@
         "notes": "注意事項",
         "version_info": "バージョン情報",
         "sync_strategy": "同期戦略",
-        "general_settings": "一般設定（クラウド・ローカル共通）",
-        "cloud_settings": "クラウド同期設定（クラウド専用）",
+        "general_settings": "一般設定",
+        "cloud_settings": "クラウド設定",
         "diagnostics": "診断",
         "guide_and_notes": "説明とガイド"
       },
@@ -592,7 +592,7 @@
         "missing_namespace": "同期を実行する前に、Namespace またはパスプレフィックスを設定してください。",
         "missing_backend_token": "同期を実行する前に、バックエンドのアクセストークンを設定してください。",
         "http_unauthorized": "リモートサービスが 401 Unauthorized を返しました。WebDAV Basic のユーザー名/パスワード、またはアクセストークンを確認してください。",
-        "network_request_failed": "ネットワークリクエストが失敗しました。リモートサービスがリクエストを拒否した、ネットワークが利用できない、または現在の OxideLab バージョンがブラウザの fetch にフォールバックして CORS 制限に該当した可能性があります。",
+        "network_request_failed": "ネットワークリクエストに失敗しました。ネットワーク接続とリモートサービスの到達可能性を確認してください。",
         "missing_git_repository": "同期を実行する前に、Git リポジトリを設定してください。",
         "missing_s3_bucket": "同期を実行する前に、S3 Bucket を設定してください。",
         "missing_s3_region": "同期を実行する前に、S3 Region を設定してください。",
@@ -760,7 +760,7 @@
         "section_ai": "AI",
         "section_local_terminal": "ローカルターミナル",
         "section_native_preferences": "ネイティブ設定",
-        "local_changes_warning": "ローカルに未同期の変更があります。インポート前にプラグインがロールバックバックアップを作成します。",
+        "local_changes_warning": "未同期のローカル変更が残っています。インポート前にロールバックバックアップが作成されます。",
         "records_header": "予定されているレコード単位の変更",
         "more_items": "...ほか {{count}} 件",
         "record_import": "{{name}}：新しい接続としてインポート",
@@ -821,10 +821,8 @@
       "history_empty": "同期履歴はまだありません。",
       "native_description": "OxideLab 向けの暗号化されたセルフホスト同期。",
       "native_scope_summary": "既定で同期されるアプリ セクション: {{sections}}。",
-      "native_service_pending": "組み込み同期サービスを互換レイヤーに接続しています。",
-      "native_service_ready": "組み込み同期サービスは互換レイヤーに接続されています。",
       "health": {
-        "title": "事前チェック",
+        "title": "ヘルスチェック",
         "status_pass": "準備完了",
         "status_warning": "要確認",
         "status_fail": "ブロック中",
@@ -935,15 +933,12 @@
         "setting_field": "設定フィールド"
       },
       "tabs": {
-        "overview": "概要",
         "configure": "設定",
-        "history": "履歴",
         "cloud": "クラウド",
         "local": "ローカル",
         "records": "履歴"
       },
       "overview": {
-        "recent_history": "最近のアクティビティ",
         "view_all_history": "すべての履歴を表示"
       },
       "cloud": {

@@ -362,8 +362,8 @@
         "pull_preview": "Pull and Preview",
         "force_upload": "Force Upload",
         "pull_first": "Pull First",
-        "import_preview": "Import Preview",
-        "cancel_preview": "Cancel Preview",
+        "import_preview": "Confirm Import",
+        "cancel_preview": "Cancel",
         "restore_backup": "Restore Backup",
         "restore_selected_backup": "Restore Selected Backup",
         "delete_backup": "Delete Backup",
@@ -422,8 +422,8 @@
         "version_info": "Version Info",
         "notes": "Notes",
         "sync_strategy": "Sync strategy",
-        "general_settings": "General settings (shared)",
-        "cloud_settings": "Cloud sync settings (cloud only)",
+        "general_settings": "General Settings",
+        "cloud_settings": "Cloud Settings",
         "diagnostics": "Diagnostics",
         "guide_and_notes": "Notes & guide"
       },
@@ -584,7 +584,7 @@
         "missing_namespace": "Configure the namespace or path prefix before syncing.",
         "missing_backend_token": "Configure the backend access token before syncing.",
         "http_unauthorized": "The remote service returned 401 Unauthorized. Check the WebDAV Basic username/password or access token.",
-        "network_request_failed": "Network request failed. This usually means the remote service rejected the request, the network is unavailable, or the current OxideLab version is still falling back to browser fetch and hit a CORS restriction.",
+        "network_request_failed": "Network request failed. Please check your network connection and verify that the remote service endpoint is reachable.",
         "missing_git_repository": "Configure the Git repository before syncing.",
         "missing_s3_bucket": "Configure the S3 bucket before syncing.",
         "missing_s3_region": "Configure the S3 region before syncing.",
@@ -752,7 +752,7 @@
         "section_ai": "AI",
         "section_local_terminal": "Local Terminal",
         "section_native_preferences": "Native Preferences",
-        "local_changes_warning": "Local unsynced changes are still present. The plugin will create a rollback backup before import.",
+        "local_changes_warning": "Local unsynced changes are still present. A rollback backup will be created before import.",
         "records_header": "Planned record-level changes",
         "more_items": "...and {{count}} more",
         "record_import": "{{name}}: import as a new connection",
@@ -811,12 +811,10 @@
         "google_oauth_client_id": "Google Desktop OAuth client ID"
       },
       "native_description": "Encrypted self-hosted sync for OxideLab.",
-      "native_service_pending": "The built-in sync service is being connected to the compatibility layer.",
-      "native_service_ready": "The built-in sync service is connected to the compatibility layer.",
       "native_scope_summary": "Default synced app sections: {{sections}}.",
       "history_empty": "No sync history yet.",
       "health": {
-        "title": "Preflight checks",
+        "title": "Health Check",
         "status_pass": "Ready",
         "status_warning": "Needs attention",
         "status_fail": "Blocked",
@@ -927,15 +925,12 @@
         "setting_field": "Setting field"
       },
       "tabs": {
-        "overview": "Overview",
         "configure": "Configure",
-        "history": "History",
         "cloud": "Cloud",
         "local": "Local",
         "records": "Records"
       },
       "overview": {
-        "recent_history": "Recent Activity",
         "view_all_history": "View all history"
       },
       "cloud": {
