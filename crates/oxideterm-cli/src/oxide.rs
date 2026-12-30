@@ -868,7 +868,7 @@ fn format_validate_text(response: &OxideValidateResponse) -> String {
 }
 
 fn format_preview_text(response: &OxidePreviewImportResponse) -> String {
-    format!(
+    let mut text = format!(
         "connections={} strategy={} rename={} skip={} replace={} merge={} appSettings={} forwards={} portableSecrets={}",
         response.preview.total_connections,
         response.strategy,
@@ -879,12 +879,16 @@ fn format_preview_text(response: &OxidePreviewImportResponse) -> String {
         response.preview.has_app_settings,
         response.preview.total_forwards,
         response.preview.portable_secret_count
-    )
+    );
+    if response.preview.portable_secret_count > 0 {
+        text.push_str("\nhint: pass --import-portable-secrets to restore portable secrets");
+    }
+    text
 }
 
 fn format_import_text(response: &OxideImportResponse) -> String {
     if let Some(preview) = response.preview.as_ref() {
-        return format!(
+        let mut text = format!(
             "applied: {} dryRun={} backup={} previewConnections={} appSettings={}",
             response.applied,
             response.dry_run,
@@ -892,9 +896,13 @@ fn format_import_text(response: &OxideImportResponse) -> String {
             preview.total_connections,
             preview.has_app_settings
         );
+        if preview.portable_secret_count > 0 {
+            text.push_str("\nhint: pass --import-portable-secrets to restore portable secrets");
+        }
+        return text;
     }
     let result = response.result.as_ref();
-    format!(
+    let mut text = format!(
         "applied: {} dryRun={} backup={} imported={} renamed={} replaced={} merged={} skipped={} appSettings={} quickCommands={} pluginSettings={} portableSecrets={}",
         response.applied,
         response.dry_run,
@@ -910,7 +918,17 @@ fn format_import_text(response: &OxideImportResponse) -> String {
         result
             .map(|value| value.imported_portable_secrets)
             .unwrap_or_default()
-    )
+    );
+    if let Some(result) = result
+        && result.skipped_portable_secrets > 0
+        && result.imported_portable_secrets == 0
+    {
+        text.push_str(&format!(
+            "\nhint: {} portable secret(s) skipped; pass --import-portable-secrets to restore them",
+            result.skipped_portable_secrets
+        ));
+    }
+    text
 }
 
 fn format_export_text(response: &OxideExportResponse) -> String {

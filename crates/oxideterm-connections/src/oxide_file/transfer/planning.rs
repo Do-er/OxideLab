@@ -1,9 +1,26 @@
+fn connection_display_name(conn: &EncryptedConnection) -> std::borrow::Cow<'_, str> {
+    let trimmed = conn.name.trim();
+    if trimmed.is_empty() {
+        crate::display::endpoint_host_label(&conn.host)
+    } else {
+        std::borrow::Cow::Borrowed(trimmed)
+    }
+}
+
 /// Groups are part of a connection's identity: the same name in two groups is
 /// two connections. An archive's source id still follows one moved between groups.
+/// Empty names are intentionally allowed to coexist without colliding with each other.
 fn find_import_conflict<'a>(
     store: &'a ConnectionStore,
     conn: &EncryptedConnection,
 ) -> Option<&'a SavedConnection> {
+    if conn.name.trim().is_empty() {
+        return conn
+            .source_connection_id
+            .as_deref()
+            .and_then(|id| store.get(id))
+            .filter(|existing| existing.name.trim().is_empty());
+    }
     let group = canonical_group_name(conn.group.as_deref());
     store
         .connections()
@@ -24,7 +41,8 @@ fn plan_rename<'a>(
     reserved_names: &mut HashSet<String>,
     planned_identities: &mut HashSet<(String, Option<&'a str>)>,
 ) -> PlannedImportAction {
-    let name = unique_copy_name(&conn.name, reserved_names);
+    let base_name = connection_display_name(conn);
+    let name = unique_copy_name(&base_name, reserved_names);
     planned_identities.insert((name.clone(), canonical_group_name(conn.group.as_deref())));
     PlannedImportAction::Rename(name)
 }
@@ -38,6 +56,7 @@ fn plan_import(
         .connections()
         .iter()
         .map(|conn| conn.name.clone())
+        .filter(|name| !name.trim().is_empty())
         .collect();
     let mut planned_identities = HashSet::new();
     let mut replaced_ids = HashSet::new();
@@ -45,12 +64,15 @@ fn plan_import(
     connections
         .iter()
         .map(|conn| {
+            let is_empty_name = conn.name.trim().is_empty();
             let identity = (conn.name.clone(), canonical_group_name(conn.group.as_deref()));
             let Some(existing_id) = find_import_conflict(store, conn).map(|c| c.id.clone()) else {
-                if !planned_identities.insert(identity) {
-                    return plan_rename(conn, &mut reserved_names, &mut planned_identities);
+                if !is_empty_name {
+                    if !planned_identities.insert(identity) {
+                        return plan_rename(conn, &mut reserved_names, &mut planned_identities);
+                    }
+                    reserved_names.insert(conn.name.clone());
                 }
-                reserved_names.insert(conn.name.clone());
                 return PlannedImportAction::Import;
             };
 
@@ -60,14 +82,16 @@ fn plan_import(
                 }
                 ImportConflictStrategy::Skip => PlannedImportAction::Skip,
                 ImportConflictStrategy::Replace | ImportConflictStrategy::Merge => {
-                    if planned_identities.contains(&identity)
+                    if (!is_empty_name && planned_identities.contains(&identity))
                         || !replaced_ids.insert(existing_id.clone())
                     {
                         return plan_rename(conn, &mut reserved_names, &mut planned_identities);
                     }
-                    // A moved connection occupies its destination before later archive entries
-                    // are planned, even though the store is not updated until import commits.
-                    planned_identities.insert(identity);
+                    if !is_empty_name {
+                        // A moved connection occupies its destination before later archive entries
+                        // are planned, even though the store is not updated until import commits.
+                        planned_identities.insert(identity);
+                    }
                     if strategy == ImportConflictStrategy::Replace {
                         PlannedImportAction::Replace(existing_id)
                     } else {
@@ -99,7 +123,7 @@ fn import_preview_record(
 ) -> ImportPreviewRecord {
     ImportPreviewRecord {
         resource: "connection".to_string(),
-        name: conn.name.clone(),
+        name: connection_display_name(conn).into_owned(),
         action: action.to_string(),
         reason_code,
         target_name,

@@ -189,7 +189,7 @@ fn preview_oxide_import_inner(
         .iter()
         .flat_map(|conn| {
             conn.forwards.iter().map(|forward| ForwardDetail {
-                owner_connection_name: conn.name.clone(),
+                owner_connection_name: connection_display_name(conn).into_owned(),
                 direction: forward.forward_type.clone(),
                 description: format_forward_preview_description(forward),
             })
@@ -197,11 +197,12 @@ fn preview_oxide_import_inner(
         .collect();
 
     for (conn, action) in connections.iter().zip(plans) {
+        let display_name = connection_display_name(conn).into_owned();
         let record_has_embedded_keys = connection_has_embedded_key(conn);
         let reason_code = preview_reason_code(&action).to_string();
         match action {
             PlannedImportAction::Import => {
-                preview.unchanged.push(conn.name.clone());
+                preview.unchanged.push(display_name);
                 preview.records.push(import_preview_record(
                     conn,
                     "import",
@@ -212,7 +213,7 @@ fn preview_oxide_import_inner(
                 ));
             }
             PlannedImportAction::Rename(name) => {
-                preview.will_rename.push((conn.name.clone(), name.clone()));
+                preview.will_rename.push((display_name, name.clone()));
                 preview.records.push(import_preview_record(
                     conn,
                     "rename",
@@ -223,7 +224,7 @@ fn preview_oxide_import_inner(
                 ));
             }
             PlannedImportAction::Skip => {
-                preview.will_skip.push(conn.name.clone());
+                preview.will_skip.push(display_name);
                 preview.records.push(import_preview_record(
                     conn,
                     "skip",
@@ -234,10 +235,10 @@ fn preview_oxide_import_inner(
                 ));
             }
             PlannedImportAction::Replace(existing_id) => {
-                preview.will_replace.push(conn.name.clone());
+                preview.will_replace.push(display_name);
                 let target_name = store
                     .get(&existing_id)
-                    .map(|existing| existing.name.clone());
+                    .map(|existing| existing.display_name().into_owned());
                 preview.records.push(import_preview_record(
                     conn,
                     "replace",
@@ -248,10 +249,10 @@ fn preview_oxide_import_inner(
                 ));
             }
             PlannedImportAction::Merge(existing_id) => {
-                preview.will_merge.push(conn.name.clone());
+                preview.will_merge.push(display_name);
                 let target_name = store
                     .get(&existing_id)
-                    .map(|existing| existing.name.clone());
+                    .map(|existing| existing.display_name().into_owned());
                 preview.records.push(import_preview_record(
                     conn,
                     "merge",

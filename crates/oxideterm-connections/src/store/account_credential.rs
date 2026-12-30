@@ -130,4 +130,52 @@ impl ConnectionStore {
         self.save().map_err(AccountCredentialError::Storage)?;
         Ok(())
     }
+
+    pub(crate) fn merge_account_credentials(
+        &mut self,
+        credentials: Vec<(AccountCredential, Option<SecretString>)>,
+        replace: bool,
+    ) -> Result<usize> {
+        let mut seen = std::collections::HashSet::new();
+        for (credential, _) in &credentials {
+            credential.validate()?;
+            if !seen.insert(&credential.id) {
+                anyhow::bail!("Duplicate account credential");
+            }
+        }
+        let mut changed = 0;
+        for (mut credential, password) in credentials {
+            credential.keychain_id = None;
+            if let Some(existing) = self
+                .data
+                .account_credentials
+                .iter_mut()
+                .find(|c| c.id == credential.id)
+            {
+                if !replace {
+                    continue;
+                }
+                let keychain_id = if let Some(pass) = password.filter(|p| !p.is_empty()) {
+                    let kid = existing.keychain_id.clone().unwrap_or_else(|| {
+                        format!("{}{}", ACCOUNT_CREDENTIAL_KEYCHAIN_PREFIX, credential.id)
+                    });
+                    self.keychain.store(&kid, &pass)?;
+                    Some(kid)
+                } else {
+                    existing.keychain_id.clone()
+                };
+                credential.keychain_id = keychain_id;
+                *existing = credential;
+            } else {
+                if let Some(pass) = password.filter(|p| !p.is_empty()) {
+                    let kid = format!("{}{}", ACCOUNT_CREDENTIAL_KEYCHAIN_PREFIX, credential.id);
+                    self.keychain.store(&kid, &pass)?;
+                    credential.keychain_id = Some(kid);
+                }
+                self.data.account_credentials.push(credential);
+            }
+            changed += 1;
+        }
+        Ok(changed)
+    }
 }

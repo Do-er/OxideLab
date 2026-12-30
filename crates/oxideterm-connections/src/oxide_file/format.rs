@@ -138,6 +138,8 @@ pub struct EncryptedPayload {
     pub plugin_profiles: Vec<crate::PluginConnectionProfile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub totp_credentials: Vec<crate::totp::TotpCredential>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub account_credentials: Vec<EncryptedAccountCredential>,
     pub version: u32,
     pub connections: Vec<EncryptedConnection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -167,6 +169,7 @@ impl fmt::Debug for EncryptedPayload {
         // DTOs structural and avoid dumping user/plugin payloads.
         f.debug_struct("EncryptedPayload")
             .field("plugin_profiles_len", &self.plugin_profiles.len())
+            .field("account_credentials_len", &self.account_credentials.len())
             .field("version", &self.version)
             .field("connections_len", &self.connections.len())
             .field("has_app_settings_json", &self.app_settings_json.is_some())
@@ -515,9 +518,34 @@ impl fmt::Debug for EncryptedForward {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EncryptedAccountCredential {
+    pub id: String,
+    pub name: String,
+    pub username: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<Zeroizing<String>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl fmt::Debug for EncryptedAccountCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EncryptedAccountCredential")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("username", &self.username)
+            .field("has_password", &self.password.is_some())
+            .finish()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub struct EncryptedProxyHop {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub totp_credential_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_credential_id: Option<String>,
     pub host: String,
     pub port: u16,
     pub username: String,

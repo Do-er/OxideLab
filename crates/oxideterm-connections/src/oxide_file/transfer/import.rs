@@ -96,6 +96,7 @@ fn apply_oxide_import_with_options_inner(
     let EncryptedPayload {
         mut plugin_profiles,
         totp_credentials,
+        account_credentials,
         connections,
         app_settings_json,
         quick_commands_json,
@@ -321,11 +322,7 @@ fn apply_oxide_import_with_options_inner(
         let imported_connection_id = match action {
             PlannedImportAction::Skip => {
                 result.skipped += 1;
-                store
-                    .connections()
-                    .iter()
-                    .find(|existing| existing.name == conn.name)
-                    .map(|existing| existing.id.clone())
+                find_import_conflict(store, &conn).map(|existing| existing.id.clone())
             }
             PlannedImportAction::Import => {
                 let saved = encrypted_connection_to_saved(
@@ -587,6 +584,41 @@ fn apply_oxide_import_with_options_inner(
             credentials,
             options.conflict_strategy == ImportConflictStrategy::Replace,
         )?;
+        let referenced_account_credential_ids = connections_to_save
+            .iter()
+            .flat_map(|conn| {
+                conn.options
+                    .account_credential_id
+                    .iter()
+                    .chain(
+                        conn.proxy_chain
+                            .iter()
+                            .filter_map(|hop| hop.account_credential_id.as_ref()),
+                    )
+                    .cloned()
+            })
+            .collect::<HashSet<_>>();
+        let account_credentials_to_merge = account_credentials
+            .into_iter()
+            .filter(|credential| referenced_account_credential_ids.contains(&credential.id))
+            .map(|credential| {
+                (
+                    AccountCredential {
+                        id: credential.id,
+                        name: credential.name,
+                        username: credential.username,
+                        keychain_id: None,
+                        created_at: credential.created_at,
+                        updated_at: credential.updated_at,
+                    },
+                    credential.password.map(SecretString::from),
+                )
+            })
+            .collect::<Vec<_>>();
+        store.merge_account_credentials(
+            account_credentials_to_merge,
+            options.conflict_strategy == ImportConflictStrategy::Replace,
+        )?;
         if options.import_portable_secrets && !options.defer_totp_secrets {
             let secrets = portable_secrets
                 .iter()
@@ -622,12 +654,34 @@ fn apply_oxide_import_with_options_inner(
                     )
             });
         }
+        let available_account_credential_ids = store
+            .account_credentials()
+            .iter()
+            .map(|credential| credential.id.clone())
+            .collect::<HashSet<_>>();
         let available_totp_ids = store
             .totp_credentials()
             .iter()
             .map(|credential| credential.id.clone())
             .collect::<HashSet<_>>();
         for connection in &mut connections_to_save {
+            if connection
+                .options
+                .account_credential_id
+                .as_deref()
+                .is_some_and(|id| !available_account_credential_ids.contains(id))
+            {
+                connection.options.account_credential_id = None;
+            }
+            for hop in &mut connection.proxy_chain {
+                if hop
+                    .account_credential_id
+                    .as_deref()
+                    .is_some_and(|id| !available_account_credential_ids.contains(id))
+                {
+                    hop.account_credential_id = None;
+                }
+            }
             for credential in &mut connection.privilege_credentials {
                 if credential
                     .totp_credential_id
@@ -981,7 +1035,7 @@ fn import_proxy_hop(
 ) -> Result<SavedProxyHop, OxideFileError> {
     Ok(SavedProxyHop {
         totp_credential_id: hop.totp_credential_id,
-        account_credential_id: None,
+        account_credential_id: hop.account_credential_id,
         host: hop.host,
         port: hop.port,
         username: hop.username,

@@ -387,6 +387,11 @@ where
         let encoded = Zeroizing::new(rmp_serde::to_vec_named(&payload.plugin_profiles)?);
         hasher.update(encoded.as_slice());
     }
+    if !payload.account_credentials.is_empty() {
+        hasher.update(b"account-credentials-v1");
+        let encoded = Zeroizing::new(rmp_serde::to_vec_named(&payload.account_credentials)?);
+        hasher.update(encoded.as_slice());
+    }
     Ok(format!("sha256:{:x}", hasher.finalize()))
 }
 
@@ -549,6 +554,7 @@ mod tests {
         EncryptedPayload {
             plugin_profiles: Vec::new(),
             totp_credentials: Vec::new(),
+            account_credentials: Vec::new(),
             version: 1,
             connections: vec![EncryptedConnection {
                 source_connection_id: None,

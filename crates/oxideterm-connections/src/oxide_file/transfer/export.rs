@@ -231,6 +231,44 @@ fn export_connections_to_oxide_inner(
         .filter(|p| store.totp_selected(&p.id, &credential_selection))
         .collect::<Vec<_>>();
     let totp_credentials = selected_totp.iter().map(|p| p.portable()).collect();
+    let referenced_account_credential_ids = encrypted_connections
+        .iter()
+        .flat_map(|conn| {
+            conn.options
+                .account_credential_id
+                .iter()
+                .chain(
+                    conn.proxy_chain
+                        .iter()
+                        .filter_map(|hop| hop.account_credential_id.as_ref()),
+                )
+                .map(String::as_str)
+        })
+        .collect::<HashSet<_>>();
+    let account_credentials = store
+        .account_credentials()
+        .iter()
+        .filter(|credential| referenced_account_credential_ids.contains(credential.id.as_str()))
+        .map(|credential| {
+            let portable = credential.portable();
+            let password = if options.include_passwords {
+                store
+                    .get_account_credential_password(&credential.id)
+                    .ok()
+                    .map(SecretString::into_zeroizing)
+            } else {
+                None
+            };
+            EncryptedAccountCredential {
+                id: portable.id,
+                name: portable.name,
+                username: portable.username,
+                password,
+                created_at: portable.created_at,
+                updated_at: portable.updated_at,
+            }
+        })
+        .collect::<Vec<_>>();
     let mut portable_secrets = options.portable_secrets.clone();
     if options.include_passwords {
         let selected_plugins = crate::CredentialSyncSelection {
@@ -275,6 +313,7 @@ fn export_connections_to_oxide_inner(
         count_remote_desktop_profiles_for_export(options.remote_desktop_profiles_json.as_deref());
     let has_extra_payload = options.app_settings_json.is_some()
         || !plugin_profiles.is_empty()
+        || !account_credentials.is_empty()
         || options.quick_commands_json.is_some()
         || options.serial_profiles_json.is_some()
         || options.telnet_profiles_json.is_some()
@@ -286,6 +325,7 @@ fn export_connections_to_oxide_inner(
     let mut payload = EncryptedPayload {
         plugin_profiles,
         totp_credentials,
+        account_credentials,
         version: if has_extra_payload { 2 } else { 1 },
         connections: encrypted_connections,
         app_settings_json: options.app_settings_json,
@@ -561,6 +601,7 @@ fn export_proxy_chain(
     })?;
     Ok(vec![EncryptedProxyHop {
         totp_credential_id: jump.options.totp_credential_id.clone(),
+        account_credential_id: jump.options.account_credential_id.clone(),
         host: jump.host.clone(),
         port: jump.port,
         username: jump.username.clone(),
@@ -575,6 +616,7 @@ fn export_proxy_hop(
 ) -> Result<EncryptedProxyHop, OxideFileError> {
     Ok(EncryptedProxyHop {
         totp_credential_id: hop.totp_credential_id.clone(),
+        account_credential_id: hop.account_credential_id.clone(),
         host: hop.host.clone(),
         port: hop.port,
         username: hop.username.clone(),

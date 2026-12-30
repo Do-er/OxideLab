@@ -17,16 +17,16 @@ use crate::store::{
     ImportedManagedSshKey, ManagedSshKey, ManagedSshKeyOrigin, canonical_group_name,
 };
 use crate::{
-    AuthType, CONFIG_VERSION, ConnectionOptions, ConnectionStore, MoshProfilesSyncSnapshot,
-    RemoteDesktopProfilesSyncSnapshot, SavedAuth, SavedConnection, SavedPrivilegeCredential,
-    SavedProxyHop, SavedUpstreamProxyAuth, SavedUpstreamProxyConfig, SavedUpstreamProxyPolicy,
-    SecretString, SerialProfilesSyncSnapshot, SshAlgorithmPreferences,
+    AccountCredential, AuthType, CONFIG_VERSION, ConnectionOptions, ConnectionStore,
+    MoshProfilesSyncSnapshot, RemoteDesktopProfilesSyncSnapshot, SavedAuth, SavedConnection,
+    SavedPrivilegeCredential, SavedProxyHop, SavedUpstreamProxyAuth, SavedUpstreamProxyConfig,
+    SavedUpstreamProxyPolicy, SecretString, SerialProfilesSyncSnapshot, SshAlgorithmPreferences,
     StandaloneSftpProfilesSyncSnapshot, TelnetProfilesSyncSnapshot,
 };
 
 use super::{
-    EncryptedAuth, EncryptedConnection, EncryptedForward, EncryptedManagedKeyMetadata,
-    EncryptedPayload, EncryptedPluginSetting, EncryptedPortableSecret,
+    EncryptedAccountCredential, EncryptedAuth, EncryptedConnection, EncryptedForward,
+    EncryptedManagedKeyMetadata, EncryptedPayload, EncryptedPluginSetting, EncryptedPortableSecret,
     EncryptedPrivilegeCredential, EncryptedProxyHop, EncryptedUpstreamProxyAuth,
     EncryptedUpstreamProxyConfig, EncryptedUpstreamProxyPolicy, OxideBatchDecryptionContext,
     OxideBatchEncryptionContext, OxideFile, OxideFileError, OxideMetadata, compute_checksum,
