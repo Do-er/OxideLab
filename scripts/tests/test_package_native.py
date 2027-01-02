@@ -467,7 +467,7 @@ class ReleaseDocumentTests(unittest.TestCase):
 
         notice = (package_native.THIRD_PARTY_LICENSE_DIR / "DISTRO-ICONS-NOTICE.md").read_text()
         assets = re.findall(r"Bundled file: `([^`]+)`\.\n- SHA-256: `([0-9a-f]+)`", notice)
-        self.assertEqual([Path(path).stem for path, _ in assets], ["ubuntu", "archlinux", "debian", "gentoo", "nixos", "rocky", "linuxmint", "openbmc"])
+        self.assertEqual([Path(path).stem for path, _ in assets], ["ubuntu", "archlinux", "debian", "gentoo", "nixos", "rocky", "linuxmint", "openbmc", "openeuler", "uos", "rhel", "centos", "almalinux", "fedora", "opensuse", "kali", "alpine", "deepin", "raspberrypi", "opencloudos", "openkylin", "anolis", "kylin", "ami"])
         asset_directory = package_native.ROOT_DIR / "crates/oxideterm-gpui-app/resources/distro-icons"
         self.assertEqual({Path(path).name for path, _ in assets}, {path.name for path in asset_directory.glob("*.svg")})
         for path, expected_hash in assets:

@@ -557,6 +557,107 @@ pub(crate) const DISTRO_ICONS: &[DistroIcon] = &[
         path: "distro-icons/openbmc.svg",
         bytes: include_bytes!("../resources/distro-icons/openbmc.svg"),
     },
+    DistroIcon {
+        id: "openeuler",
+        name: "openEuler",
+        path: "distro-icons/openeuler.svg",
+        bytes: include_bytes!("../resources/distro-icons/openeuler.svg"),
+    },
+    DistroIcon {
+        id: "uos",
+        name: "UnionTech OS",
+        path: "distro-icons/uos.svg",
+        bytes: include_bytes!("../resources/distro-icons/uos.svg"),
+    },
+    DistroIcon {
+        id: "rhel",
+        name: "Red Hat",
+        path: "distro-icons/rhel.svg",
+        bytes: include_bytes!("../resources/distro-icons/rhel.svg"),
+    },
+    DistroIcon {
+        id: "centos",
+        name: "CentOS",
+        path: "distro-icons/centos.svg",
+        bytes: include_bytes!("../resources/distro-icons/centos.svg"),
+    },
+    DistroIcon {
+        id: "almalinux",
+        name: "AlmaLinux",
+        path: "distro-icons/almalinux.svg",
+        bytes: include_bytes!("../resources/distro-icons/almalinux.svg"),
+    },
+    DistroIcon {
+        id: "fedora",
+        name: "Fedora",
+        path: "distro-icons/fedora.svg",
+        bytes: include_bytes!("../resources/distro-icons/fedora.svg"),
+    },
+    DistroIcon {
+        // `SUSE` alone covers both `openSUSE Leap` (matched by id) and
+        // `SUSE Linux Enterprise Server`, whose PRETTY_NAME never says "open".
+        id: "opensuse",
+        name: "SUSE",
+        path: "distro-icons/opensuse.svg",
+        bytes: include_bytes!("../resources/distro-icons/opensuse.svg"),
+    },
+    DistroIcon {
+        id: "kali",
+        name: "Kali Linux",
+        path: "distro-icons/kali.svg",
+        bytes: include_bytes!("../resources/distro-icons/kali.svg"),
+    },
+    DistroIcon {
+        id: "alpine",
+        name: "Alpine Linux",
+        path: "distro-icons/alpine.svg",
+        bytes: include_bytes!("../resources/distro-icons/alpine.svg"),
+    },
+    DistroIcon {
+        id: "deepin",
+        name: "Deepin",
+        path: "distro-icons/deepin.svg",
+        bytes: include_bytes!("../resources/distro-icons/deepin.svg"),
+    },
+    DistroIcon {
+        // `raspbian` is the former name of the same distribution, so one
+        // entry matches both the `ID=raspberrypi` and the legacy `ID=raspbian`
+        // os-release forms without listing the artwork twice in the picker.
+        id: "raspbian",
+        name: "Raspberry Pi OS",
+        path: "distro-icons/raspberrypi.svg",
+        bytes: include_bytes!("../resources/distro-icons/raspberrypi.svg"),
+    },
+    DistroIcon {
+        id: "opencloudos",
+        name: "OpenCloudOS",
+        path: "distro-icons/opencloudos.svg",
+        bytes: include_bytes!("../resources/distro-icons/opencloudos.svg"),
+    },
+    DistroIcon {
+        id: "openkylin",
+        name: "openKylin",
+        path: "distro-icons/openkylin.svg",
+        bytes: include_bytes!("../resources/distro-icons/openkylin.svg"),
+    },
+    DistroIcon {
+        id: "anolis",
+        name: "Anolis OS",
+        path: "distro-icons/anolis.svg",
+        bytes: include_bytes!("../resources/distro-icons/anolis.svg"),
+    },
+    DistroIcon {
+        id: "kylin",
+        name: "Kylin",
+        path: "distro-icons/kylin.svg",
+        bytes: include_bytes!("../resources/distro-icons/kylin.svg"),
+    },
+    DistroIcon {
+        id: "ami",
+        name: "AMI",
+        path: "distro-icons/ami.svg",
+        bytes: include_bytes!("../resources/distro-icons/ami.svg"),
+    },
 ];
 
 pub(crate) struct NativeAssets;

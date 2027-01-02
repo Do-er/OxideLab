@@ -671,6 +671,28 @@ mod tests {
             // base distribution instead of the generic server glyph.
             ("LMDE (based on Debian)", "debian"),
             ("Ubuntu-like Linux", "ubuntu"),
+            // Domestic server distributions: the os-release PRETTY_NAME starts
+            // with the vendor's own name, which the id token reproduces.
+            ("openEuler 24.03 (LTS-SP2)", "openeuler"),
+            ("UnionTech OS Server 20", "uos"),
+            // RHEL never appears in PRETTY_NAME, so the icon name must be the
+            // vendor's own words.
+            ("Red Hat Enterprise Linux 9.4 (Plow)", "rhel"),
+            ("CentOS Stream 9", "centos"),
+            ("AlmaLinux 9.4 (Seafoam Ocelot)", "almalinux"),
+            ("Fedora Linux 41 (Workstation Edition)", "fedora"),
+            // SLES does not carry the "open" prefix; only the name token reaches it.
+            ("openSUSE Leap 15.5", "opensuse"),
+            ("SUSE Linux Enterprise Server 15 SP5", "opensuse"),
+            ("Kali GNU/Linux 2024.3", "kali"),
+            ("Alpine Linux v3.19", "alpine"),
+            ("Deepin 23", "deepin"),
+            ("Raspberry Pi OS GNU/Linux 12 (bookworm)", "raspbian"),
+            ("Raspbian GNU/Linux 11 (bullseye)", "raspbian"),
+            ("OpenCloudOS 9", "opencloudos"),
+            ("openKylin 2.0", "openkylin"),
+            ("Anolis OS 8.8", "anolis"),
+            ("Kylin Linux Advanced Server V10", "kylin"),
         ] {
             let SessionIcon::Distro(icon) = resolved_session_icon(None, Some(name)) else {
                 panic!("missing distribution icon for {name}");
@@ -687,10 +709,9 @@ mod tests {
             panic!("manual distribution icon was not preserved");
         };
         assert_eq!(manual.id, "gentoo");
-        // Partial words never identify a distribution: `raspbian` is not
-        // `debian`, and `mintish` is not `mint`.
+        // Partial words never identify a distribution: `archcraft` is not
+        // `archlinux`, and `mintish` is not `linuxmint`.
         for name in [
-            "Raspbian GNU/Linux 12 (bookworm)",
             "Archcraft Linux",
             "Linux Mintish",
             "OpenWrt 23.05",

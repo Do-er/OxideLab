@@ -1374,6 +1374,169 @@ OxideLab is not affiliated with or endorsed by the OpenBMC project.
 - Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/openbmc.svg`.
 - SHA-256: `b39393511408eef518f9e9817017384794fdf28016de56379cf7544e27ed3899`.
 
+## openEuler
+
+**openEuler mark**, openEuler community.
+
+- Project: https://www.openeuler.org/
+- Source: https://www.openeuler.org/assets/logo.XeUCiAZu.svg
+- Change: only the `#002FA7` mark path (`Fill-19`) was kept; the wordmark paths, `mask-2` wrapper and `defs` were removed, and the canvas was set to `viewBox="-1.25 0 32 32"` to center the hexagon at full height.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/openeuler.svg`.
+- SHA-256: `2b3297dee946bc7492389d279296002b9e1df09989e29814019b60f4e412eed7`.
+
+## UnionTech OS
+
+**UnionTech UOS mark**, UnionTech Software.
+
+- Project: https://www.uniontech.com/
+- Source: https://www.uniontech.com/statics/home/images/logo-1.svg
+- Change: only the two `#0044D9` mark paths (the separated U-shape) were kept; the 56 wordmark paths were removed, and the canvas was cropped to `121.16×24.22`.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/uos.svg`.
+- SHA-256: `b9f86823c8158ee53d5efff283038664a6eb0079b300a5195080210e274c42af`.
+
+## Red Hat Enterprise Linux
+
+**Red Hat mark**, Red Hat, Inc.
+
+- Project: https://www.redhat.com/
+- Original SVG: https://github.com/simple-icons/simple-icons/blob/e191011f357a7db54f884b7aa33ccd4b6e50a490/icons/redhat.svg
+- Brand source listed by Simple Icons: https://www.redhat.com/en/about/brand/new-brand/details
+- Change: added root fill `#EE0000`, the Red Hat color in Simple Icons' icon metadata.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/rhel.svg`.
+- SHA-256: `3cc8f3ac421742fc9814e887ad651cc2b13df3ac983f99cae187bc8cdf69bee0`.
+
+## CentOS
+
+**CentOS symbol**, CentOS project.
+
+- Project: https://www.centos.org/
+- Original SVG: https://www.centos.org/assets/img/centos-symbol.svg
+- Brand guidance: https://www.centos.org/legal/
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/centos.svg`.
+- SHA-256: `56c9de98c7b78263bf0fc39198a80799574e7bc0e2d95b30bf0f778d14dd7189`.
+
+## AlmaLinux
+
+**AlmaLinux mark**, AlmaLinux OS Foundation.
+
+- Project: https://almalinux.org/
+- Source: https://almalinux.org/images/logo.svg
+- Change: only the 10 colored artwork paths were kept; the 9 white wordmark paths and `<style>` block were removed, class fills were inlined (`#86da2f`, `#24c2ff`, `#ffcb12`, `#0069da`, `#ff4649`), and the canvas was cropped to the mark's bounding box `61.03×59.75`.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/almalinux.svg`.
+- SHA-256: `0c7f8fbe0c18e6d09bc721cdae81eff87e93577c671e25434d70b3ecaf4c838a`.
+
+## Fedora
+
+**Fedora mark**, Fedora Project.
+
+- Project: https://fedoraproject.org/
+- Source: https://www.deepin.org.cn/v25/assets/icons/%E5%8E%9F%E5%AD%90%E7%B3%BB%E7%BB%9F%E5%9B%BE%E6%A0%873.svg
+- Brand guidance: https://docs.fedoraproject.org/en-US/project/brand/
+- Change: removed export wrapper groups and cropped `viewBox` to the `448×448` opaque mark bounds (`32 32 448 448`) so it fills and centers on the canvas.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/fedora.svg`.
+- SHA-256: `1c63500bfdd0e4fee183852e2c7e4ff3eccff148553be67a1018dc121268511c`.
+
+## openSUSE / SUSE
+
+**openSUSE mark**, openSUSE project.
+
+- Project: https://www.opensuse.org/
+- Original SVG: https://github.com/simple-icons/simple-icons/blob/e191011f357a7db54f884b7aa33ccd4b6e50a490/icons/opensuse.svg
+- Brand source listed by Simple Icons: https://github.com/openSUSE/artwork/blob/33e94aa76837c09f03d1712705949b71a246a53b/logos/buttons/button-colour.svg
+- Change: added root fill `#73BA25`, the openSUSE color in Simple Icons' icon metadata.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/opensuse.svg`.
+- SHA-256: `308bffb23bc7bb873326186b4075d0a5606c2f626f791b1d260e2c1153f1a496`.
+
+## Kali Linux
+
+**Kali Linux mark**, OffSec Services Limited.
+
+- Project: https://www.kali.org/
+- Original SVG: https://github.com/simple-icons/simple-icons/blob/e191011f357a7db54f884b7aa33ccd4b6e50a490/icons/kalilinux.svg
+- Brand source listed by Simple Icons: https://www.kali.org/docs/policy/trademark/
+- Change: added root fill `#557C94`, the Kali Linux color in Simple Icons' icon metadata.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/kali.svg`.
+- SHA-256: `b46029089fc5802e01b45c5feb6a0ab534165d532c66866125340f8bc92f3416`.
+
+## Alpine Linux
+
+**Alpine Linux mark**, Alpine Linux development team.
+
+- Project: https://alpinelinux.org/
+- Original SVG: https://github.com/simple-icons/simple-icons/blob/e191011f357a7db54f884b7aa33ccd4b6e50a490/icons/alpinelinux.svg
+- Brand source listed by Simple Icons: https://alpinelinux.org
+- Change: added root fill `#0D597F`, the Alpine Linux color in Simple Icons' icon metadata.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/alpine.svg`.
+- SHA-256: `a90451168d1013255c2236edd39927a4c49e9d658f659b51c371c02df9182d8b`.
+
+## deepin
+
+**deepin mark**, UnionTech Software.
+
+- Project: https://www.deepin.org/
+- Original SVG: https://github.com/simple-icons/simple-icons/blob/e191011f357a7db54f884b7aa33ccd4b6e50a490/icons/deepin.svg
+- Brand source listed by Simple Icons: https://commons.wikimedia.org/wiki/File:Deepin_logo.svg
+- Change: added root fill `#007CFF`, the deepin color in Simple Icons' icon metadata.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/deepin.svg`.
+- SHA-256: `41815ec137a905753064ca7bc7d59a8a8b0647e7f37aced585d3686171aed083`.
+
+## Raspberry Pi OS
+
+**Raspberry Pi mark**, Raspberry Pi Ltd.
+
+- Project: https://www.raspberrypi.com/
+- Original SVG: https://github.com/simple-icons/simple-icons/blob/e191011f357a7db54f884b7aa33ccd4b6e50a490/icons/raspberrypi.svg
+- Brand source listed by Simple Icons: https://www.raspberrypi.org/trademark-rules
+- Change: added root fill `#A22846`, the Raspberry Pi color in Simple Icons' icon metadata.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/raspberrypi.svg`.
+- SHA-256: `24cb844f0fb35e48ede748b8c77012903ba12892321c390328c4ca96801eda0d`.
+
+## OpenCloudOS
+
+**OpenCloudOS mark**, OpenCloudOS community.
+
+- Project: https://www.opencloudos.org/
+- Change: stripped XML/DOCTYPE and iconfont export attributes (`t`, `class`, `p-id`, unused `xmlns:xlink`), set canvas to `192×192`, and cropped `viewBox` to `51.25 51.2 912.33 912.33` to center the mark at maximum size.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/opencloudos.svg`.
+- SHA-256: `49ec78547f7ecb3f1abe206488f82d4130950cae4272835771e450c994d0e6dd`.
+
+## openKylin
+
+**openKylin mark**, openKylin community.
+
+- Project: https://www.openkylin.top/
+- Change: stripped XML declaration and inter-tag whitespace, set canvas to `192×192`, and cropped `viewBox` to `17.5 18 477 477` to center the mark at maximum size.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/openkylin.svg`.
+- SHA-256: `bd99f35c2815c0d913dc50bc3c61cb2a79329c3e3a8311a728d803a61af5c566`.
+
+## Anolis OS
+
+**Anolis OS mark**, OpenAnolis community.
+
+- Project: https://openanolis.cn/
+- Change: minified inter-tag whitespace, set canvas to `192×192`, and cropped `viewBox` to `1 0.93 14 14` to center the mark at maximum size.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/anolis.svg`.
+- SHA-256: `f20b68818ac0e3e9f6c491c1e159b8dd280a81100bc294935a92317738207357`.
+
+## Kylin
+
+**Kylin mark**, Kylin Software.
+
+- Project: https://www.kylinos.cn/
+- Change: set canvas to `192×192` and added root fill `#EE1C25` to preserve brand color in raster rendering.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/kylin.svg`.
+- SHA-256: `4e3b98f99c2cb268bb07e76ce604eef91a75a519e597b06ca0b032b7d5cd8c3d`.
+
+## AMI (American Megatrends)
+
+**AMI triangle mark**, American Megatrends International LLC.
+
+- Project: https://www.ami.com/
+- Source: https://logos-download.com/brands/american-megatrends (`American_Megatrends_Logo_2020.svg`)
+- Change: extracted only the red `#CC0000` triangle mark (`path20`, `path22`, `polygon24`–`polygon40`), removed the wordmark, style block and Inkscape metadata, set canvas to `192×192`, and set square `viewBox="86.983 301.343 64.979 64.979"` to center the mark.
+- Bundled file: `crates/oxideterm-gpui-app/resources/distro-icons/ami.svg`.
+- SHA-256: `d8eb416a658cd7c7bc47fe6e0614cbbf0257fcbc1b75aaa75195a34b3bc7742e`.
+
 ## License texts
 
 The CC BY 4.0, CC BY-SA 2.5 and CC BY-SA 3.0 license texts are taken from the SPDX license-list-data collection:
