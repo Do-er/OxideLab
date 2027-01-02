@@ -370,8 +370,8 @@
         "pull_preview": "Scarica e anteprima",
         "force_upload": "Forza caricamento",
         "pull_first": "Scarica prima",
-        "import_preview": "Conferma importazione",
-        "cancel_preview": "Annulla",
+        "import_preview": "Avvia importazione",
+        "cancel_preview": "Annulla anteprima",
         "restore_backup": "Ripristina backup",
         "restore_selected_backup": "Ripristina backup selezionato",
         "delete_backup": "Elimina backup",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "Credenziali sensibili",
         "profile_credential_actions": "{{name}}: {{stored}} credenziali salvate, {{cleared}} richieste di eliminazione.",
         "sensitive_remote_summary": "Le credenziali remote cifrate includono {{connections}} record di connessione e {{portableSecrets}} segreti portabili. I valori restano nascosti.",
-        "sensitive_upload_summary": "Caricherà {{passwords}} password, {{keyPassphrases}} passphrase di chiavi, {{managedKeys}} chiavi gestite, {{managedKeyPassphrases}} passphrase di chiavi gestite e {{portableSecrets}} segreti portabili."
+        "sensitive_upload_summary": "Caricherà {{passwords}} password, {{keyPassphrases}} passphrase di chiavi, {{managedKeys}} chiavi gestite, {{managedKeyPassphrases}} passphrase di chiavi gestite e {{portableSecrets}} segreti portabili.",
+        "credential_kind_account": "Credenziale account",
+        "credential_kind_privilege": "Credenziale privilegiata",
+        "credential_kind_totp": "Credenziale TOTP",
+        "credential_kind_ai_provider_key": "Chiave provider IA"
       },
       "confirm": {
         "import_title": "Importare lo snapshot remoto?",

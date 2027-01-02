@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use oxideterm_cloud_sync::{
-    ConflictStrategy, OXIDE_APP_SETTINGS_SECTION_IDS, PREVIEW_RECORD_LIMIT, RawSyncScope,
+    ConflictStrategy, OXIDE_APP_SETTINGS_SECTION_IDS, RawSyncScope,
     StructuredSectionRevisions, SyncScope, normalize_sync_scope,
     operation::{LegacyPreview, StructuredPreview, merge_structured_model_fields},
     service::CloudSyncLocalSnapshot,
@@ -69,6 +69,7 @@ pub struct CloudSyncPreviewSummary {
     pub mosh_profiles: usize,
     pub remote_desktop_profiles: usize,
     pub sensitive_credentials: usize,
+    pub credential_entries: Vec<CloudSyncCredentialPreviewEntry>,
     pub has_app_settings: bool,
     pub app_settings_sections: Vec<CloudSyncAppSettingsSection>,
     pub plugin_settings_count: usize,
@@ -76,6 +77,13 @@ pub struct CloudSyncPreviewSummary {
     pub has_embedded_keys: bool,
     pub forward_details: Vec<CloudSyncForwardDetail>,
     pub records: Vec<CloudSyncPreviewRecord>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CloudSyncCredentialPreviewEntry {
+    pub kind: String,
+    pub name: String,
+    pub owner_name: Option<String>,
 }
 
 #[derive(Clone, Debug)]

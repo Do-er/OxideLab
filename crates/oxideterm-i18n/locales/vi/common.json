@@ -370,8 +370,8 @@
         "pull_preview": "Tải xuống và xem trước",
         "force_upload": "Buộc tải lên",
         "pull_first": "Tải xuống trước",
-        "import_preview": "Xác nhận nhập",
-        "cancel_preview": "Hủy",
+        "import_preview": "Bắt đầu nhập",
+        "cancel_preview": "Hủy xem trước",
         "restore_backup": "Khôi phục bản sao lưu",
         "restore_selected_backup": "Khôi phục bản sao lưu đã chọn",
         "delete_backup": "Xóa bản sao lưu",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "Thông tin xác thực nhạy cảm",
         "profile_credential_actions": "{{name}}: {{stored}} thông tin xác thực đã lưu, {{cleared}} yêu cầu xóa.",
         "sensitive_remote_summary": "Thông tin xác thực từ xa đã mã hóa gồm {{connections}} bản ghi kết nối và {{portableSecrets}} bí mật di động. Giá trị luôn được ẩn.",
-        "sensitive_upload_summary": "Sẽ tải lên {{passwords}} mật khẩu, {{keyPassphrases}} mật khẩu khóa, {{managedKeys}} khóa được quản lý, {{managedKeyPassphrases}} mật khẩu khóa được quản lý và {{portableSecrets}} bí mật di động."
+        "sensitive_upload_summary": "Sẽ tải lên {{passwords}} mật khẩu, {{keyPassphrases}} mật khẩu khóa, {{managedKeys}} khóa được quản lý, {{managedKeyPassphrases}} mật khẩu khóa được quản lý và {{portableSecrets}} bí mật di động.",
+        "credential_kind_account": "Thông tin tài khoản",
+        "credential_kind_privilege": "Thông tin nâng quyền",
+        "credential_kind_totp": "Thông tin TOTP",
+        "credential_kind_ai_provider_key": "Khóa nhà cung cấp AI"
       },
       "confirm": {
         "import_title": "Nhập ảnh chụp từ xa?",

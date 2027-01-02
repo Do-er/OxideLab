@@ -511,6 +511,21 @@ pub fn cloud_sync_preview_summary(preview: &CloudSyncPendingPreview) -> CloudSyn
                     .as_ref()
                     .map(|preview| preview.total_connections + preview.portable_secret_count)
                     .unwrap_or(0),
+                credential_entries: preview
+                    .sensitive_credentials_preview
+                    .as_ref()
+                    .map(|preview| {
+                        preview
+                            .credential_entries
+                            .iter()
+                            .map(|entry| CloudSyncCredentialPreviewEntry {
+                                kind: entry.kind.clone(),
+                                name: entry.name.clone(),
+                                owner_name: entry.owner_name.clone(),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 has_app_settings: !preview.app_settings_entries.is_empty(),
                 app_settings_sections: preview
                     .app_settings_entries
@@ -543,7 +558,21 @@ pub fn cloud_sync_preview_summary(preview: &CloudSyncPendingPreview) -> CloudSyn
             telnet_profiles: preview.metadata.telnet_profiles_count.unwrap_or(0),
             mosh_profiles: preview.metadata.mosh_profiles_count.unwrap_or(0),
             remote_desktop_profiles: preview.metadata.remote_desktop_profiles_count.unwrap_or(0),
-            sensitive_credentials: preview.metadata.portable_secret_count.unwrap_or(0),
+            sensitive_credentials: preview
+                .metadata
+                .portable_secret_count
+                .unwrap_or(0)
+                .max(preview.preview.credential_entries.len()),
+            credential_entries: preview
+                .preview
+                .credential_entries
+                .iter()
+                .map(|entry| CloudSyncCredentialPreviewEntry {
+                    kind: entry.kind.clone(),
+                    name: entry.name.clone(),
+                    owner_name: entry.owner_name.clone(),
+                })
+                .collect(),
             has_app_settings: preview.preview.has_app_settings,
             app_settings_sections: preview
                 .preview

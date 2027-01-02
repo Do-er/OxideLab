@@ -210,6 +210,8 @@ pub struct ImportPreview {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profile_credentials: Vec<ProfileCredentialPreview>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub credential_entries: Vec<CredentialPreviewEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub app_settings_section_ids: Vec<String>,
     pub app_settings_contains_local_terminal_env_vars: bool,
     pub plugin_settings_by_plugin: HashMap<String, usize>,
@@ -217,6 +219,15 @@ pub struct ImportPreview {
     pub forward_details: Vec<ForwardDetail>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub records: Vec<ImportPreviewRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CredentialPreviewEntry {
+    pub kind: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

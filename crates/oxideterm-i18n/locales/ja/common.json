@@ -370,8 +370,8 @@
         "pull_preview": "プルしてプレビュー",
         "force_upload": "強制アップロード",
         "pull_first": "先にプル",
-        "import_preview": "インポートを確認",
-        "cancel_preview": "キャンセル",
+        "import_preview": "インポートを開始",
+        "cancel_preview": "プレビューをキャンセル",
         "restore_backup": "バックアップを復元",
         "restore_selected_backup": "選択したバックアップを復元",
         "delete_backup": "バックアップを削除",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "機密資格情報",
         "profile_credential_actions": "{{name}}：保存済み認証情報 {{stored}} 件、削除要求 {{cleared}} 件。",
         "sensitive_remote_summary": "リモートの暗号化資格情報には {{connections}} 件の接続レコードと {{portableSecrets}} 件のポータブルシークレットが含まれます。値は常に非表示です。",
-        "sensitive_upload_summary": "{{passwords}} 件のパスワード、{{keyPassphrases}} 件の鍵パスフレーズ、{{managedKeys}} 件の管理鍵、{{managedKeyPassphrases}} 件の管理鍵パスフレーズ、{{portableSecrets}} 件のポータブルシークレットをアップロードします。"
+        "sensitive_upload_summary": "{{passwords}} 件のパスワード、{{keyPassphrases}} 件の鍵パスフレーズ、{{managedKeys}} 件の管理鍵、{{managedKeyPassphrases}} 件の管理鍵パスフレーズ、{{portableSecrets}} 件のポータブルシークレットをアップロードします。",
+        "credential_kind_account": "アカウント認証情報",
+        "credential_kind_privilege": "特権認証情報",
+        "credential_kind_totp": "TOTP 認証情報",
+        "credential_kind_ai_provider_key": "AI プロバイダーキー"
       },
       "confirm": {
         "import_title": "リモートスナップショットをインポートしますか？",

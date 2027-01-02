@@ -370,8 +370,8 @@
         "pull_preview": "가져와서 미리보기",
         "force_upload": "강제 업로드",
         "pull_first": "먼저 가져오기",
-        "import_preview": "가져오기 확인",
-        "cancel_preview": "취소",
+        "import_preview": "가져오기 시작",
+        "cancel_preview": "미리보기 취소",
         "restore_backup": "백업 복원",
         "restore_selected_backup": "선택한 백업 복원",
         "delete_backup": "백업 삭제",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "민감한 자격 증명",
         "profile_credential_actions": "{{name}}: 저장된 자격 증명 {{stored}}개, 삭제 요청 {{cleared}}개.",
         "sensitive_remote_summary": "원격 암호화 자격 증명에는 연결 레코드 {{connections}}개와 휴대용 비밀 {{portableSecrets}}개가 포함됩니다. 값은 항상 숨겨집니다.",
-        "sensitive_upload_summary": "비밀번호 {{passwords}}개, 키 암호문 {{keyPassphrases}}개, 관리 키 {{managedKeys}}개, 관리 키 암호문 {{managedKeyPassphrases}}개, 휴대용 비밀 {{portableSecrets}}개를 업로드합니다."
+        "sensitive_upload_summary": "비밀번호 {{passwords}}개, 키 암호문 {{keyPassphrases}}개, 관리 키 {{managedKeys}}개, 관리 키 암호문 {{managedKeyPassphrases}}개, 휴대용 비밀 {{portableSecrets}}개를 업로드합니다.",
+        "credential_kind_account": "계정 자격 증명",
+        "credential_kind_privilege": "권한 상승 자격 증명",
+        "credential_kind_totp": "TOTP 자격 증명",
+        "credential_kind_ai_provider_key": "AI 공급자 키"
       },
       "confirm": {
         "import_title": "원격 스냅샷을 가져올까요?",

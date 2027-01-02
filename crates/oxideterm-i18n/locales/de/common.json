@@ -370,8 +370,8 @@
         "pull_preview": "Abrufen und Vorschau",
         "force_upload": "Hochladen erzwingen",
         "pull_first": "Zuerst abrufen",
-        "import_preview": "Import bestätigen",
-        "cancel_preview": "Abbrechen",
+        "import_preview": "Import starten",
+        "cancel_preview": "Vorschau abbrechen",
         "restore_backup": "Sicherung wiederherstellen",
         "restore_selected_backup": "Ausgewählte Sicherung wiederherstellen",
         "delete_backup": "Sicherung löschen",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "Sensible Anmeldedaten",
         "profile_credential_actions": "{{name}}: {{stored}} gespeicherte Zugangsdaten, {{cleared}} Löschanforderungen.",
         "sensitive_remote_summary": "Die verschlüsselten Remote-Anmeldedaten enthalten {{connections}} Verbindungsdatensatz/-sätze und {{portableSecrets}} portable Geheimnis(se). Werte bleiben verborgen.",
-        "sensitive_upload_summary": "Es werden {{passwords}} Passwort/Passwörter, {{keyPassphrases}} Schlüssel-Passphrase(n), {{managedKeys}} verwaltete Schlüssel, {{managedKeyPassphrases}} Passphrase(n) für verwaltete Schlüssel und {{portableSecrets}} portable Geheimnis(se) hochgeladen."
+        "sensitive_upload_summary": "Es werden {{passwords}} Passwort/Passwörter, {{keyPassphrases}} Schlüssel-Passphrase(n), {{managedKeys}} verwaltete Schlüssel, {{managedKeyPassphrases}} Passphrase(n) für verwaltete Schlüssel und {{portableSecrets}} portable Geheimnis(se) hochgeladen.",
+        "credential_kind_account": "Zugangsdaten",
+        "credential_kind_privilege": "Berechtigungsdaten",
+        "credential_kind_totp": "TOTP-Anmeldedaten",
+        "credential_kind_ai_provider_key": "KI-Anbieterschlüssel"
       },
       "confirm": {
         "import_title": "Remote-Snapshot importieren?",

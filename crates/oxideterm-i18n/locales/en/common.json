@@ -362,8 +362,8 @@
         "pull_preview": "Pull and Preview",
         "force_upload": "Force Upload",
         "pull_first": "Pull First",
-        "import_preview": "Confirm Import",
-        "cancel_preview": "Cancel",
+        "import_preview": "Start Import",
+        "cancel_preview": "Cancel Preview",
         "restore_backup": "Restore Backup",
         "restore_selected_backup": "Restore Selected Backup",
         "delete_backup": "Delete Backup",
@@ -765,7 +765,11 @@
         "sensitive_summary_title": "Sensitive credentials",
         "profile_credential_actions": "{{name}}: {{stored}} saved credential(s), {{cleared}} deletion request(s).",
         "sensitive_remote_summary": "Remote encrypted credentials include {{connections}} connection record(s) and {{portableSecrets}} portable secret(s). Values stay hidden.",
-        "sensitive_upload_summary": "Will upload {{passwords}} password(s), {{keyPassphrases}} key passphrase(s), {{managedKeys}} managed key(s), {{managedKeyPassphrases}} managed-key passphrase(s), and {{portableSecrets}} portable secret(s)."
+        "sensitive_upload_summary": "Will upload {{passwords}} password(s), {{keyPassphrases}} key passphrase(s), {{managedKeys}} managed key(s), {{managedKeyPassphrases}} managed-key passphrase(s), and {{portableSecrets}} portable secret(s).",
+        "credential_kind_account": "Account Credential",
+        "credential_kind_privilege": "Privilege Credential",
+        "credential_kind_totp": "TOTP Credential",
+        "credential_kind_ai_provider_key": "AI Provider Key"
       },
       "confirm": {
         "import_title": "Import remote snapshot?",

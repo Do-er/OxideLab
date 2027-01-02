@@ -370,8 +370,8 @@
         "pull_preview": "拉取並預覽",
         "force_upload": "強制上傳",
         "pull_first": "先拉取",
-        "import_preview": "確認匯入",
-        "cancel_preview": "取消",
+        "import_preview": "開始匯入",
+        "cancel_preview": "取消預覽",
         "restore_backup": "還原備份",
         "restore_selected_backup": "還原所選備份",
         "delete_backup": "刪除備份",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "敏感憑證",
         "profile_credential_actions": "{{name}}：{{stored}} 項已儲存憑證，{{cleared}} 項刪除請求。",
         "sensitive_remote_summary": "遠端加密憑證包含 {{connections}} 個連線記錄和 {{portableSecrets}} 個可遷移憑證。具體值一律隱藏。",
-        "sensitive_upload_summary": "將上傳 {{passwords}} 個密碼、{{keyPassphrases}} 個金鑰口令、{{managedKeys}} 個託管金鑰、{{managedKeyPassphrases}} 個託管金鑰口令和 {{portableSecrets}} 個可遷移憑證。"
+        "sensitive_upload_summary": "將上傳 {{passwords}} 個密碼、{{keyPassphrases}} 個金鑰口令、{{managedKeys}} 個託管金鑰、{{managedKeyPassphrases}} 個託管金鑰口令和 {{portableSecrets}} 個可遷移憑證。",
+        "credential_kind_account": "帳密憑證",
+        "credential_kind_privilege": "提權憑證",
+        "credential_kind_totp": "TOTP 憑證",
+        "credential_kind_ai_provider_key": "AI 提供商金鑰"
       },
       "confirm": {
         "import_title": "確認匯入遠端快照？",

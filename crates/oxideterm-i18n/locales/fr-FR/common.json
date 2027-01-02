@@ -370,8 +370,8 @@
         "pull_preview": "Récupérer et prévisualiser",
         "force_upload": "Forcer l'envoi",
         "pull_first": "Récupérer d'abord",
-        "import_preview": "Confirmer l'importation",
-        "cancel_preview": "Annuler",
+        "import_preview": "Démarrer l’importation",
+        "cancel_preview": "Annuler l’aperçu",
         "restore_backup": "Restaurer la sauvegarde",
         "restore_selected_backup": "Restaurer la sauvegarde sélectionnée",
         "delete_backup": "Supprimer la sauvegarde",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "Identifiants sensibles",
         "profile_credential_actions": "{{name}} : {{stored}} identifiants enregistrés, {{cleared}} demandes de suppression.",
         "sensitive_remote_summary": "Les identifiants distants chiffrés contiennent {{connections}} enregistrement(s) de connexion et {{portableSecrets}} secret(s) portable(s). Les valeurs restent masquées.",
-        "sensitive_upload_summary": "Enverra {{passwords}} mot(s) de passe, {{keyPassphrases}} phrase(s) secrète(s) de clé, {{managedKeys}} clé(s) gérée(s), {{managedKeyPassphrases}} phrase(s) de clé gérée et {{portableSecrets}} secret(s) portable(s)."
+        "sensitive_upload_summary": "Enverra {{passwords}} mot(s) de passe, {{keyPassphrases}} phrase(s) secrète(s) de clé, {{managedKeys}} clé(s) gérée(s), {{managedKeyPassphrases}} phrase(s) de clé gérée et {{portableSecrets}} secret(s) portable(s).",
+        "credential_kind_account": "Identifiant de compte",
+        "credential_kind_privilege": "Identifiant de privilège",
+        "credential_kind_totp": "Identifiant TOTP",
+        "credential_kind_ai_provider_key": "Clé de fournisseur IA"
       },
       "confirm": {
         "import_title": "Importer le snapshot distant ?",

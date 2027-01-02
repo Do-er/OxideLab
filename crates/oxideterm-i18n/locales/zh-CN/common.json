@@ -362,8 +362,8 @@
         "pull_preview": "拉取并预览",
         "force_upload": "强制上传",
         "pull_first": "先拉取",
-        "import_preview": "确认导入",
-        "cancel_preview": "取消",
+        "import_preview": "开始导入",
+        "cancel_preview": "取消预览",
         "restore_backup": "恢复备份",
         "restore_selected_backup": "恢复所选备份",
         "delete_backup": "删除备份",
@@ -765,7 +765,11 @@
         "sensitive_summary_title": "敏感凭据",
         "profile_credential_actions": "{{name}}：{{stored}} 项已保存凭据，{{cleared}} 项删除请求。",
         "sensitive_remote_summary": "远端加密凭据包含 {{connections}} 个连接记录和 {{portableSecrets}} 个可迁移凭据。具体值始终隐藏。",
-        "sensitive_upload_summary": "将上传 {{passwords}} 个密码、{{keyPassphrases}} 个密钥口令、{{managedKeys}} 个托管密钥、{{managedKeyPassphrases}} 个托管密钥口令和 {{portableSecrets}} 个可迁移凭据。"
+        "sensitive_upload_summary": "将上传 {{passwords}} 个密码、{{keyPassphrases}} 个密钥口令、{{managedKeys}} 个托管密钥、{{managedKeyPassphrases}} 个托管密钥口令和 {{portableSecrets}} 个可迁移凭据。",
+        "credential_kind_account": "账密凭据",
+        "credential_kind_privilege": "提权凭据",
+        "credential_kind_totp": "TOTP 凭据",
+        "credential_kind_ai_provider_key": "AI 提供商密钥"
       },
       "confirm": {
         "import_title": "确认导入远端快照？",

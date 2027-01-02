@@ -370,8 +370,8 @@
         "pull_preview": "Baixar e visualizar",
         "force_upload": "Forçar envio",
         "pull_first": "Baixar primeiro",
-        "import_preview": "Confirmar importação",
-        "cancel_preview": "Cancelar",
+        "import_preview": "Iniciar importação",
+        "cancel_preview": "Cancelar prévia",
         "restore_backup": "Restaurar backup",
         "restore_selected_backup": "Restaurar backup selecionado",
         "delete_backup": "Excluir backup",
@@ -773,7 +773,11 @@
         "sensitive_summary_title": "Credenciais sensíveis",
         "profile_credential_actions": "{{name}}: {{stored}} credenciais salvas, {{cleared}} solicitações de exclusão.",
         "sensitive_remote_summary": "As credenciais remotas criptografadas incluem {{connections}} registro(s) de conexão e {{portableSecrets}} segredo(s) portáteis. Os valores permanecem ocultos.",
-        "sensitive_upload_summary": "Enviará {{passwords}} senha(s), {{keyPassphrases}} frase(s) secreta(s) de chave, {{managedKeys}} chave(s) gerenciada(s), {{managedKeyPassphrases}} frase(s) de chaves gerenciadas e {{portableSecrets}} segredo(s) portáteis."
+        "sensitive_upload_summary": "Enviará {{passwords}} senha(s), {{keyPassphrases}} frase(s) secreta(s) de chave, {{managedKeys}} chave(s) gerenciada(s), {{managedKeyPassphrases}} frase(s) de chaves gerenciadas e {{portableSecrets}} segredo(s) portáteis.",
+        "credential_kind_account": "Credencial de conta",
+        "credential_kind_privilege": "Credencial de privilégio",
+        "credential_kind_totp": "Credencial TOTP",
+        "credential_kind_ai_provider_key": "Chave de provedor de IA"
       },
       "confirm": {
         "import_title": "Importar snapshot remoto?",

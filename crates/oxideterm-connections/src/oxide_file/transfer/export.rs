@@ -231,24 +231,11 @@ fn export_connections_to_oxide_inner(
         .filter(|p| store.totp_selected(&p.id, &credential_selection))
         .collect::<Vec<_>>();
     let totp_credentials = selected_totp.iter().map(|p| p.portable()).collect();
-    let referenced_account_credential_ids = encrypted_connections
-        .iter()
-        .flat_map(|conn| {
-            conn.options
-                .account_credential_id
-                .iter()
-                .chain(
-                    conn.proxy_chain
-                        .iter()
-                        .filter_map(|hop| hop.account_credential_id.as_ref()),
-                )
-                .map(String::as_str)
-        })
-        .collect::<HashSet<_>>();
+    // Export every saved account credential, including standalone entries not
+    // currently linked by a selected connection or proxy hop.
     let account_credentials = store
         .account_credentials()
         .iter()
-        .filter(|credential| referenced_account_credential_ids.contains(credential.id.as_str()))
         .map(|credential| {
             let portable = credential.portable();
             let password = if options.include_passwords {

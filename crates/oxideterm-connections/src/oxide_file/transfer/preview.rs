@@ -109,6 +109,8 @@ fn preview_oxide_import_inner(
     };
     let EncryptedPayload {
         mut plugin_profiles,
+        totp_credentials,
+        account_credentials,
         mut connections,
         app_settings_json,
         quick_commands_json,
@@ -140,6 +142,40 @@ fn preview_oxide_import_inner(
     let plans = plan_import(store, &connections, options.conflict_strategy);
     current_step += 1;
     report_progress("building_preview", current_step);
+    let mut credential_entries = Vec::new();
+    for credential in &account_credentials {
+        credential_entries.push(CredentialPreviewEntry {
+            kind: "account".to_string(),
+            name: credential.name.clone(),
+            owner_name: None,
+        });
+    }
+    for connection in &connections {
+        let owner_name = connection_display_name(connection).into_owned();
+        for credential in &connection.privilege_credentials {
+            credential_entries.push(CredentialPreviewEntry {
+                kind: "privilege".to_string(),
+                name: credential.label.clone(),
+                owner_name: Some(owner_name.clone()),
+            });
+        }
+    }
+    for credential in &totp_credentials {
+        credential_entries.push(CredentialPreviewEntry {
+            kind: "totp".to_string(),
+            name: credential.name.clone(),
+            owner_name: None,
+        });
+    }
+    for secret in &portable_secrets {
+        if !crate::is_profile_credential(secret) {
+            credential_entries.push(CredentialPreviewEntry {
+                kind: secret.kind.clone(),
+                name: secret.id.clone(),
+                owner_name: None,
+            });
+        }
+    }
     let mut preview = ImportPreview {
         metadata,
         total_connections: connections.len(),
@@ -160,6 +196,7 @@ fn preview_oxide_import_inner(
             let target: crate::CredentialTarget = serde_json::from_str(&secret.id).map_err(|_| OxideFileError::InvalidFormat("Invalid portable credential target".into()))?;
             Ok(ProfileCredentialPreview { owner: target.owner, cleared: secret.kind == crate::CLEARED_PROFILE_CREDENTIAL_KIND })
         }).collect::<Result<Vec<_>, OxideFileError>>()?,
+        credential_entries,
         plugin_settings_by_plugin: plugin_settings_by_plugin(&plugin_settings),
         ..ImportPreview::default()
     };

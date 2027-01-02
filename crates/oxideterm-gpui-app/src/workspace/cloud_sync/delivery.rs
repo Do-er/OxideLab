@@ -1105,6 +1105,12 @@ impl WorkspaceApp {
             ));
             cloud_sync.view.upload_preview = None;
             cloud_sync.view.upload_selection = None;
+            cloud_sync.view.expanded_preview_groups.clear();
+            // App settings contain a small set of groups; keep them expanded by default.
+            cloud_sync
+                .view
+                .expanded_preview_groups
+                .insert("section:app_settings");
             cloud_sync.view.pending_preview = Some(preview);
             cloud_sync.controller.progress = None;
         });
@@ -1224,6 +1230,7 @@ impl WorkspaceApp {
             cloud_sync.view.upload_preview = None;
             cloud_sync.view.upload_selection = None;
             cloud_sync.view.preview_selection = None;
+            cloud_sync.view.expanded_preview_groups.clear();
             cloud_sync.controller.progress = None;
             if should_trigger_upload_after {
                 cloud_sync.controller.upload_after_current = Some(true);
@@ -1313,6 +1320,7 @@ impl WorkspaceApp {
             cloud_sync.view.upload_preview = None;
             cloud_sync.view.upload_selection = None;
             cloud_sync.view.preview_selection = None;
+            cloud_sync.view.expanded_preview_groups.clear();
             cloud_sync.controller.progress = None;
             if should_trigger_upload_after {
                 cloud_sync.controller.upload_after_current = Some(true);

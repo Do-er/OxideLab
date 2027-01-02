@@ -584,23 +584,10 @@ fn apply_oxide_import_with_options_inner(
             credentials,
             options.conflict_strategy == ImportConflictStrategy::Replace,
         )?;
-        let referenced_account_credential_ids = connections_to_save
-            .iter()
-            .flat_map(|conn| {
-                conn.options
-                    .account_credential_id
-                    .iter()
-                    .chain(
-                        conn.proxy_chain
-                            .iter()
-                            .filter_map(|hop| hop.account_credential_id.as_ref()),
-                    )
-                    .cloned()
-            })
-            .collect::<HashSet<_>>();
+        // Import every account credential carried by the archive, even when no
+        // selected connection currently references it.
         let account_credentials_to_merge = account_credentials
             .into_iter()
-            .filter(|credential| referenced_account_credential_ids.contains(&credential.id))
             .map(|credential| {
                 (
                     AccountCredential {

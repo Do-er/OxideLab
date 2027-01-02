@@ -2268,6 +2268,85 @@ mod tests {
         assert_eq!(imported.portable_secrets.len(), 1);
     }
 
+    #[test]
+    fn selected_names_imports_unnamed_connections_keeping_empty_name() {
+        let mut source = temp_store("unnamed-selected-source");
+        let specs = [
+            ("conn-ungrouped", "", "147.148.1.93", 22, None),
+            ("conn-direct", "", "10.0.0.1", 22, Some("Direct")),
+            ("conn-forward", "", "10.0.0.1", 8022, Some("Forward")),
+            ("conn-excluded", "Excluded", "192.0.2.1", 22, None),
+        ];
+        for (id, name, host, port, group) in specs {
+            let mut connection = saved_connection(id, name);
+            connection.host = host.to_string();
+            connection.port = port;
+            connection.group = group.map(str::to_string);
+            source.upsert_imported_connection(connection).unwrap();
+        }
+        let all_ids = specs
+            .iter()
+            .map(|(id, _, _, _, _)| (*id).to_string())
+            .collect::<Vec<_>>();
+        let bytes = export_connections_to_oxide(
+            &source,
+            &all_ids,
+            "secret!",
+            OxideExportOptions::default(),
+        )
+        .unwrap();
+
+        let mut target = temp_store("unnamed-selected-target");
+        let preview = preview_oxide_import(
+            &target,
+            &bytes,
+            "secret!",
+            ImportConflictStrategy::Rename,
+        )
+        .unwrap();
+        let selected_names = preview
+            .records
+            .iter()
+            .map(|record| record.name.clone())
+            .filter(|name| name != "Excluded")
+            .collect::<Vec<_>>();
+
+        let result = apply_oxide_import_with_options(
+            &mut target,
+            &bytes,
+            "secret!",
+            OxideImportOptions {
+                selected_names: Some(selected_names),
+                conflict_strategy: ImportConflictStrategy::Rename,
+                ..OxideImportOptions::default()
+            },
+        )
+        .unwrap();
+
+        assert_eq!(result.imported, 3);
+        let mut imported = target
+            .connections()
+            .iter()
+            .map(|conn| {
+                (
+                    conn.name.as_str(),
+                    conn.host.as_str(),
+                    conn.port,
+                    conn.group.as_deref(),
+                )
+            })
+            .collect::<Vec<_>>();
+        imported.sort();
+        assert_eq!(
+            imported,
+            vec![
+                ("", "10.0.0.1", 22, Some("Direct")),
+                ("", "10.0.0.1", 8022, Some("Forward")),
+                ("", "147.148.1.93", 22, None),
+            ]
+        );
+    }
+
     fn encrypted_agent_connection(name: &str, host: &str) -> EncryptedConnection {
         EncryptedConnection {
             source_connection_id: None,

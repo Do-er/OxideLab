@@ -102,6 +102,7 @@ impl CloudSyncPageRenderer {
                     preview,
                     state,
                     cloud_sync.view.preview_selection.as_ref(),
+                    &cloud_sync.view.expanded_preview_groups,
                     local_file_mode,
                     busy,
                     cx,
@@ -126,6 +127,7 @@ impl CloudSyncPageRenderer {
         preview: &CloudSyncPendingPreview,
         state: &CloudSyncPersistedState,
         current_selection: Option<&CloudSyncPreviewSelection>,
+        expanded_groups: &HashSet<&'static str>,
         local_file_mode: bool,
         busy: bool,
         cx: &mut App,
@@ -140,69 +142,28 @@ impl CloudSyncPageRenderer {
             theme.text_heading,
             cx,
         );
-        let fact_rows = model
-            .fact_rows
-            .iter()
-            .map(|row| {
-                cloud_sync_fact_grid(row.iter().map(|fact| {
-                    self.render_cloud_sync_fact(
-                        fact.label_key,
-                        self.cloud_sync_preview_fact_value(&fact.value),
-                        cx,
-                    )
-                }))
-            })
-            .collect::<Vec<_>>();
         let warning = model.copy.warning_key.map(|key| self.i18n.t(key));
-        let mut body = Vec::new();
-        let local_snapshot = self.local_snapshot.as_ref().ok().map(Arc::as_ref);
-        let apply_diff_items =
-            cloud_sync_apply_diff_items(preview, &model.selection, local_snapshot);
-        if !apply_diff_items.is_empty() {
-            body.push(self.render_cloud_sync_section_diff_card(
-                "cloud-sync-apply-diff",
-                "plugin.cloud_sync.preflight.apply_diff_title",
-                &apply_diff_items,
-                cx,
-            ));
-        }
-        let field_diff_items =
-            cloud_sync_apply_field_diff_items(preview, &model.selection, &self.local_field_diff);
-        if !field_diff_items.is_empty() {
-            body.push(self.render_cloud_sync_apply_field_diff_card(
-                &field_diff_items,
-                &model.selection,
-                cx,
-            ));
-        }
-        if let Some(card) = self.render_cloud_sync_remote_sensitive_summary(preview, cx) {
-            body.push(card);
-        }
-        if !model.impact_items.is_empty() {
-            body.push(self.render_cloud_sync_preview_impact(&model.impact_items, cx));
-        }
-        for section in &model.body_sections {
-            body.push(match section {
-                CloudSyncPreviewBodySection::Selection => {
-                    self.render_cloud_sync_preview_selection(&model.summary, &model.selection, cx)
-                }
-                CloudSyncPreviewBodySection::ForwardDetails(details) => {
-                    self.render_cloud_sync_forward_details(&details, cx)
-                }
-                CloudSyncPreviewBodySection::RecordGroup { action, records } => {
-                    self.render_cloud_sync_record_group(action, &records, &model.selection, cx)
-                }
-            });
-        }
         let force_upload_available = !local_file_mode
             && (state.auto_upload_blocked_by_conflict
                 || state.conflict_details.is_some()
                 || state.status == CloudSyncStatus::Conflict);
         let mut actions = vec![self.render_cloud_sync_action_button(
-            model.copy.apply_label_key,
-            ButtonVariant::Default,
-            busy || !model.can_apply,
-            self.intent_listener(CloudSyncUiIntent::ApplyPreview),
+            "plugin.cloud_sync.actions.cancel_preview",
+            ButtonVariant::Outline,
+            busy,
+            {
+                let cloud_sync = self.cloud_sync.clone();
+                move |_event, _window, cx| {
+                    cloud_sync.update(cx, |cloud_sync, cx| {
+                        cloud_sync.view.pending_preview = None;
+                        cloud_sync.view.preview_selection = None;
+                        cloud_sync.view.expanded_preview_groups.clear();
+                        cloud_sync.clear_select_focus();
+                        cx.notify();
+                    });
+                    cx.stop_propagation();
+                }
+            },
         )];
         if force_upload_available && !preview.is_backup() {
             actions.push(self.render_cloud_sync_action_button(
@@ -213,31 +174,85 @@ impl CloudSyncPageRenderer {
             ));
         }
         actions.push(self.render_cloud_sync_action_button(
-            "plugin.cloud_sync.actions.cancel_preview",
-            ButtonVariant::Outline,
-            busy,
-            {
-                let cloud_sync = self.cloud_sync.clone();
-                move |_event, _window, cx| {
-                    cloud_sync.update(cx, |cloud_sync, cx| {
-                        cloud_sync.view.pending_preview = None;
-                        cloud_sync.view.preview_selection = None;
-                        cloud_sync.clear_select_focus();
-                        cx.notify();
-                    });
-                    cx.stop_propagation();
-                }
-            },
+            model.copy.apply_label_key,
+            ButtonVariant::Default,
+            busy || !model.can_apply,
+            self.intent_listener(CloudSyncUiIntent::ApplyPreview),
         ));
-        cloud_sync_preview_card(
-            &self.tokens,
-            self.cloud_sync_has_background(),
-            title,
-            fact_rows,
-            warning,
-            body,
-            cloud_sync_action_grid(actions),
-        )
+
+        let mut card =
+            oxideterm_gpui_cloud_sync::cloud_sync_card(&self.tokens, self.cloud_sync_has_background())
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_wrap()
+                        .items_start()
+                        .justify_between()
+                        .gap(px(12.0))
+                        .child(
+                            div()
+                                .min_w(px(0.0))
+                                .flex_1()
+                                .flex()
+                                .flex_col()
+                                .gap(px(3.0))
+                                .child(
+                                    div()
+                                        .text_size(px(self.tokens.metrics.ui_text_sm))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(rgb(theme.text_heading))
+                                        .child(title),
+                                )
+                                .when_some(warning, |col, warning| {
+                                    col.child(
+                                        div()
+                                            .text_size(px(self.tokens.metrics.ui_text_xs))
+                                            .line_height(px(18.0))
+                                            .text_color(rgb(theme.accent))
+                                            .child(warning),
+                                    )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(8.0))
+                                .children(actions),
+                        ),
+                );
+
+        let local_snapshot = self.local_snapshot.as_ref().ok().map(Arc::as_ref);
+        let apply_diff_items =
+            cloud_sync_apply_diff_items(preview, &model.selection, local_snapshot);
+        if !apply_diff_items.is_empty() {
+            card = card.child(self.render_cloud_sync_section_diff_card(
+                "cloud-sync-apply-diff",
+                "plugin.cloud_sync.preflight.apply_diff_title",
+                &apply_diff_items,
+                cx,
+            ));
+        }
+        let field_diff_items =
+            cloud_sync_apply_field_diff_items(preview, &model.selection, &self.local_field_diff);
+        if !field_diff_items.is_empty() {
+            card = card.child(self.render_cloud_sync_apply_field_diff_card(
+                &field_diff_items,
+                &model.selection,
+                cx,
+            ));
+        }
+        card = card.child(self.render_cloud_sync_unified_preview_list(
+            preview,
+            &model.summary,
+            &model.selection,
+            expanded_groups,
+            cx,
+        ));
+        card.into_any_element()
     }
 
     pub(super) fn render_cloud_sync_upload_preview(
@@ -358,48 +373,29 @@ impl CloudSyncPageRenderer {
         )
     }
 
-    pub(super) fn render_cloud_sync_preview_impact(
-        &self,
-        items: &[CloudSyncPreviewImpactItem],
-        cx: &mut App,
-    ) -> AnyElement {
-        let title = self.render_selectable_text_scoped(
-            "cloud-sync-preview-impact-title",
-            "title",
-            self.i18n.t("plugin.cloud_sync.preview.apply_plan_title"),
-            self.tokens.ui.text_heading,
-            cx,
-        );
-        let rows = items.iter().map(|item| {
-            self.render_cloud_sync_status_row(
-                item.label_key,
-                Some(self.i18n_replace(
-                    "plugin.cloud_sync.preview.item_count",
-                    &[("count", item.count.to_string())],
-                )),
-                item.status,
-                cx,
-            )
-        });
-        cloud_sync_status_list(&self.tokens, title, rows)
-    }
-
     pub(super) fn render_cloud_sync_remote_sensitive_summary(
         &self,
         preview: &CloudSyncPendingPreview,
         cx: &mut App,
     ) -> Option<AnyElement> {
-        let (connections, portable_secrets) = match preview {
+        let (connections, portable_secrets, has_profile_details) = match preview {
             CloudSyncPendingPreview::Structured(preview) => {
-                let preview = preview.sensitive_credentials_preview.as_ref()?;
-                (preview.total_connections, preview.portable_secret_count)
+                let Some(preview) = preview.sensitive_credentials_preview.as_ref() else {
+                    return None;
+                };
+                (
+                    preview.total_connections,
+                    preview.portable_secret_count,
+                    !preview.profile_credentials.is_empty(),
+                )
             }
             CloudSyncPendingPreview::Legacy { preview, .. } => (
                 preview.preview.total_connections,
                 preview.metadata.portable_secret_count.unwrap_or(0),
+                !preview.preview.profile_credentials.is_empty(),
             ),
         };
-        if connections == 0 && portable_secrets == 0 {
+        if portable_secrets == 0 && !has_profile_details {
             return None;
         }
         let title = self.render_selectable_text_scoped(
@@ -1384,61 +1380,504 @@ impl CloudSyncPageRenderer {
         }
     }
 
-    pub(super) fn render_cloud_sync_preview_selection(
+    pub(super) fn render_cloud_sync_unified_preview_list(
         &self,
+        preview: &CloudSyncPendingPreview,
         summary: &CloudSyncPreviewSummary,
         selection: &CloudSyncPreviewSelection,
+        expanded_groups: &HashSet<&'static str>,
         cx: &mut App,
     ) -> AnyElement {
-        let mut block = div().flex().flex_col().gap(px(8.0));
-        for row in selection.preview_rows(summary) {
-            let action = row.action.clone();
-            block = block.child(
-                self.render_cloud_sync_check_row(
-                    self.cloud_sync_preview_selection_label(row.label),
-                    row.meta
-                        .map(|label| self.cloud_sync_preview_selection_label(label)),
-                    row.checked,
-                    row.disabled,
-                    self.preview_selection_listener(action),
-                    cx,
-                ),
+        let theme = self.tokens.ui;
+        let mut rows = Vec::new();
+
+        // 1. Connections (+ inline collapsible action sub-groups)
+        if summary.connections > 0 || summary.standalone_sftp_profiles > 0 {
+            let grouped = summary
+                .grouped_records()
+                .into_iter()
+                .filter(|(_, records)| !records.is_empty())
+                .collect::<Vec<_>>();
+            let has_details = !grouped.is_empty();
+            let expanded = has_details && expanded_groups.contains("section:connections");
+            let summary_meta = grouped
+                .iter()
+                .map(|(action, records)| {
+                    format!(
+                        "{} {}",
+                        self.i18n.t(match *action {
+                            "import" => "plugin.cloud_sync.preview.will_import",
+                            "merge" => "plugin.cloud_sync.preview.will_merge",
+                            "replace" => "plugin.cloud_sync.preview.will_replace",
+                            "skip" => "plugin.cloud_sync.preview.will_skip",
+                            "rename" => "plugin.cloud_sync.preview.will_rename",
+                            _ => "plugin.cloud_sync.preview.records_header",
+                        }),
+                        records.len()
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" · ");
+            let total_connections = summary.connections + summary.standalone_sftp_profiles;
+            let label = self.i18n_replace(
+                "plugin.cloud_sync.preview.toggle_connections",
+                &[("count", total_connections.to_string())],
             );
+            let details = expanded.then(|| {
+                div()
+                    .pl(px(22.0))
+                    .pt(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .children(grouped.into_iter().map(|(action, records)| {
+                        self.render_cloud_sync_record_group(
+                            action,
+                            &records,
+                            selection,
+                            expanded_groups.contains(action),
+                            cx,
+                        )
+                    }))
+                    .into_any_element()
+            });
+            rows.push(self.render_cloud_sync_accordion_row(
+                selection.import_connections,
+                false,
+                label,
+                (!summary_meta.is_empty()).then_some(summary_meta),
+                has_details.then_some("section:connections"),
+                expanded,
+                self.preview_selection_listener(CloudSyncPreviewSelectionAction::ToggleConnections),
+                details,
+            ));
         }
-        block.into_any_element()
+
+        // 2. Port forwards (+ inline collapsible rules list)
+        if summary.forwards > 0 {
+            let has_details = !summary.forward_details.is_empty();
+            let expanded = has_details && expanded_groups.contains("section:forwards");
+            let label = self.i18n_replace(
+                "plugin.cloud_sync.preview.toggle_forwards",
+                &[("count", summary.forwards.to_string())],
+            );
+            let details = expanded.then(|| {
+                let model = cloud_sync_forward_detail_rows(&summary.forward_details);
+                div()
+                    .pl(px(22.0))
+                    .pt(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .children(model.rows.into_iter().map(|row| {
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(8.0))
+                            .text_size(px(self.tokens.metrics.ui_text_xs))
+                            .child(
+                                div()
+                                    .font_family(self.mono_font_family.clone())
+                                    .text_color(rgb(theme.text))
+                                    .child(row.title),
+                            )
+                            .child(div().text_color(rgb(theme.text_muted)).child(row.meta))
+                            .into_any_element()
+                    }))
+                    .into_any_element()
+            });
+            rows.push(self.render_cloud_sync_accordion_row(
+                selection.import_forwards,
+                false,
+                label,
+                None,
+                has_details.then_some("section:forwards"),
+                expanded,
+                self.preview_selection_listener(CloudSyncPreviewSelectionAction::ToggleForwards),
+                details,
+            ));
+        }
+
+        // 3. Simple count-only categories (no empty chevron)
+        for (count, key, checked, action) in [
+            (
+                summary.quick_commands,
+                "plugin.cloud_sync.preview.toggle_quick_commands",
+                selection.import_quick_commands,
+                CloudSyncPreviewSelectionAction::ToggleQuickCommands,
+            ),
+            (
+                summary.serial_profiles,
+                "plugin.cloud_sync.preview.toggle_serial_profiles",
+                selection.import_serial_profiles,
+                CloudSyncPreviewSelectionAction::ToggleSerialProfiles,
+            ),
+            (
+                summary.telnet_profiles,
+                "plugin.cloud_sync.preview.toggle_telnet_profiles",
+                selection.import_telnet_profiles,
+                CloudSyncPreviewSelectionAction::ToggleTelnetProfiles,
+            ),
+            (
+                summary.mosh_profiles,
+                "plugin.cloud_sync.preview.toggle_mosh_profiles",
+                selection.import_mosh_profiles,
+                CloudSyncPreviewSelectionAction::ToggleMoshProfiles,
+            ),
+            (
+                summary.remote_desktop_profiles,
+                "plugin.cloud_sync.preview.toggle_remote_desktop_profiles",
+                selection.import_remote_desktop_profiles,
+                CloudSyncPreviewSelectionAction::ToggleRemoteDesktopProfiles,
+            ),
+        ] {
+            if count > 0 {
+                rows.push(self.render_cloud_sync_accordion_row(
+                    checked,
+                    false,
+                    self.i18n_replace(key, &[("count", count.to_string())]),
+                    None,
+                    None,
+                    false,
+                    self.preview_selection_listener(action),
+                    None,
+                ));
+            }
+        }
+
+        // 4. Sensitive credentials (names & types only, never secret values)
+        if summary.sensitive_credentials > 0 {
+            let has_named_entries = !summary.credential_entries.is_empty();
+            let sensitive_details_card =
+                self.render_cloud_sync_remote_sensitive_summary(preview, cx);
+            let has_details = has_named_entries || sensitive_details_card.is_some();
+            let expanded = has_details && expanded_groups.contains("section:sensitive");
+            let label = self.i18n_replace(
+                "plugin.cloud_sync.preview.toggle_sensitive_credentials",
+                &[("count", summary.sensitive_credentials.to_string())],
+            );
+            let details = expanded.then(|| {
+                let mut col = div()
+                    .pl(px(22.0))
+                    .pt(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0));
+                for entry in &summary.credential_entries {
+                    let kind_label = self.cloud_sync_credential_kind_label(&entry.kind);
+                    let name_text = match entry.owner_name.as_deref() {
+                        Some(owner) if !owner.trim().is_empty() => {
+                            format!("{} · {owner}", entry.name)
+                        }
+                        _ => entry.name.clone(),
+                    };
+                    col = col.child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(8.0))
+                            .text_size(px(self.tokens.metrics.ui_text_xs))
+                            .child(div().text_color(rgb(theme.text)).child(kind_label))
+                            .child(
+                                div()
+                                    .text_color(rgb(theme.text_muted))
+                                    .child(name_text),
+                            ),
+                    );
+                }
+                if let Some(extra) = sensitive_details_card {
+                    col = col.child(extra);
+                }
+                col.into_any_element()
+            });
+            rows.push(self.render_cloud_sync_accordion_row(
+                selection.import_sensitive_credentials,
+                false,
+                label,
+                None,
+                has_details.then_some("section:sensitive"),
+                expanded,
+                self.preview_selection_listener(
+                    CloudSyncPreviewSelectionAction::ToggleSensitiveCredentials,
+                ),
+                details,
+            ));
+        }
+
+        // 5. App settings (expanded by default)
+        if summary.has_app_settings {
+            let has_details = !summary.app_settings_sections.is_empty();
+            let expanded = has_details && expanded_groups.contains("section:app_settings");
+            let details = expanded.then(|| {
+                div()
+                    .pl(px(22.0))
+                    .pt(px(6.0))
+                    .grid()
+                    .grid_cols(2)
+                    .gap(px(6.0))
+                    .children(summary.app_settings_sections.iter().map(|section| {
+                        let label = cloud_sync_app_settings_section_label_key(&section.id)
+                            .map(|key| self.i18n.t(key))
+                            .unwrap_or_else(|| section.id.clone());
+                        let meta = self.i18n_replace(
+                            "plugin.cloud_sync.preview.section_field_count",
+                            &[("count", section.field_count.to_string())],
+                        );
+                        self.render_cloud_sync_check_row(
+                            label,
+                            Some(meta),
+                            selection.import_app_settings
+                                && selection
+                                    .selected_app_settings_sections
+                                    .contains(&section.id),
+                            !selection.import_app_settings,
+                            self.preview_selection_listener(
+                                CloudSyncPreviewSelectionAction::ToggleAppSettingsSection(
+                                    section.id.clone(),
+                                ),
+                            ),
+                            cx,
+                        )
+                    }))
+                    .into_any_element()
+            });
+            rows.push(self.render_cloud_sync_accordion_row(
+                selection.import_app_settings,
+                false,
+                self.i18n.t("plugin.cloud_sync.preview.toggle_app_settings"),
+                has_details.then(|| summary.app_settings_sections.len().to_string()),
+                has_details.then_some("section:app_settings"),
+                expanded,
+                self.preview_selection_listener(CloudSyncPreviewSelectionAction::ToggleAppSettings),
+                details,
+            ));
+        }
+
+        // 6. Plugin settings
+        if summary.plugin_settings_count > 0 {
+            let has_details = !summary.plugin_settings_by_plugin.is_empty();
+            let expanded = has_details && expanded_groups.contains("section:plugin_settings");
+            let label = self.i18n_replace(
+                "plugin.cloud_sync.preview.toggle_plugin_settings",
+                &[("count", summary.plugin_settings_count.to_string())],
+            );
+            let details = expanded.then(|| {
+                div()
+                    .pl(px(22.0))
+                    .pt(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .children(summary.plugin_settings_by_plugin.iter().map(
+                        |(plugin_id, count)| {
+                            let meta = self.i18n_replace(
+                                "plugin.cloud_sync.preview.plugin_settings",
+                                &[("count", count.to_string())],
+                            );
+                            self.render_cloud_sync_check_row(
+                                plugin_id.clone(),
+                                Some(meta),
+                                selection.import_plugin_settings
+                                    && selection.selected_plugin_ids.contains(plugin_id),
+                                !selection.import_plugin_settings,
+                                self.preview_selection_listener(
+                                    CloudSyncPreviewSelectionAction::TogglePlugin(
+                                        plugin_id.clone(),
+                                    ),
+                                ),
+                                cx,
+                            )
+                        },
+                    ))
+                    .into_any_element()
+            });
+            rows.push(self.render_cloud_sync_accordion_row(
+                selection.import_plugin_settings,
+                false,
+                label,
+                None,
+                has_details.then_some("section:plugin_settings"),
+                expanded,
+                self.preview_selection_listener(
+                    CloudSyncPreviewSelectionAction::TogglePluginSettings,
+                ),
+                details,
+            ));
+        }
+
+        let mut list = div()
+            .w_full()
+            .min_w(px(0.0))
+            .rounded(px(self.tokens.radii.md))
+            .border_1()
+            .border_color(rgba((theme.border << 8) | 0x5C))
+            .bg(rgb(theme.bg_panel))
+            .flex()
+            .flex_col();
+        for (index, row) in rows.into_iter().enumerate() {
+            if index > 0 {
+                list = list.child(div().w_full().h(px(1.0)).bg(rgba((theme.border << 8) | 0x40)));
+            }
+            list = list.child(row);
+        }
+        list.into_any_element()
     }
 
-    pub(super) fn cloud_sync_preview_selection_label(
-        &self,
-        label: CloudSyncPreviewSelectionLabel,
-    ) -> String {
-        match label {
-            CloudSyncPreviewSelectionLabel::I18nCount {
-                key,
-                count_name,
-                count,
-            } => self.i18n_replace(key, &[(count_name, count.to_string())]),
-            CloudSyncPreviewSelectionLabel::AppSettings => {
-                self.i18n.t("plugin.cloud_sync.preview.toggle_app_settings")
-            }
-            CloudSyncPreviewSelectionLabel::AppSettingsSection { section_id } => {
-                cloud_sync_app_settings_section_label_key(&section_id)
-                    .map(|key| self.i18n.t(key))
-                    .unwrap_or(section_id)
-            }
-            CloudSyncPreviewSelectionLabel::PluginId(plugin_id) => plugin_id,
+    fn cloud_sync_credential_kind_label(&self, kind: &str) -> String {
+        match kind {
+            "account" => self
+                .i18n
+                .t("plugin.cloud_sync.preview.credential_kind_account"),
+            "privilege" => self
+                .i18n
+                .t("plugin.cloud_sync.preview.credential_kind_privilege"),
+            "totp" => self
+                .i18n
+                .t("plugin.cloud_sync.preview.credential_kind_totp"),
+            "ai_provider_key" => self
+                .i18n
+                .t("plugin.cloud_sync.preview.credential_kind_ai_provider_key"),
+            other => other.to_string(),
         }
     }
 
-    pub(super) fn cloud_sync_preview_fact_value(
+    #[allow(clippy::too_many_arguments)]
+    fn render_cloud_sync_accordion_row(
         &self,
-        value: &CloudSyncPreviewFactValue,
-    ) -> String {
-        match value {
-            CloudSyncPreviewFactValue::Count(count) => count.to_string(),
-            CloudSyncPreviewFactValue::YesNo(true) => self.i18n.t("plugin.cloud_sync.common.yes"),
-            CloudSyncPreviewFactValue::YesNo(false) => self.i18n.t("plugin.cloud_sync.common.no"),
+        checked: bool,
+        disabled: bool,
+        label: String,
+        meta: Option<String>,
+        expand_key: Option<&'static str>,
+        expanded: bool,
+        on_toggle_check: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+        details: Option<AnyElement>,
+    ) -> AnyElement {
+        let theme = self.tokens.ui;
+        let checkbox = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor(if disabled {
+                CursorStyle::OperationNotAllowed
+            } else {
+                CursorStyle::PointingHand
+            })
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                if !disabled {
+                    on_toggle_check(event, window, cx);
+                }
+                cx.stop_propagation();
+            })
+            .child(
+                div()
+                    .size(px(16.0))
+                    .rounded(px(999.0))
+                    .border_1()
+                    .border_color(if checked {
+                        rgb(theme.accent)
+                    } else {
+                        rgb(theme.border)
+                    })
+                    .when(checked, |mark| mark.bg(rgb(theme.accent)))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(checked, |mark| {
+                        mark.child(Self::render_lucide_icon(
+                            LucideIcon::Check,
+                            11.0,
+                            rgb(theme.bg),
+                        ))
+                    }),
+            );
+
+        let mut header_body = div()
+            .flex_1()
+            .min_w(px(0.0))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .min_w(px(0.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(if expand_key.is_some() {
+                        Self::render_lucide_icon(
+                            if expanded {
+                                LucideIcon::ChevronDown
+                            } else {
+                                LucideIcon::ChevronRight
+                            },
+                            14.0,
+                            rgb(theme.text_muted),
+                        )
+                        .into_any_element()
+                    } else {
+                        div().w(px(14.0)).flex_shrink_0().into_any_element()
+                    })
+                    .child(
+                        div()
+                            .text_size(px(self.tokens.metrics.ui_text_sm))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(if disabled {
+                                theme.text_muted
+                            } else {
+                                theme.text
+                            }))
+                            .child(label),
+                    ),
+            )
+            .when_some(meta, |row, meta| {
+                row.child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(px(self.tokens.metrics.ui_text_xs))
+                        .text_color(rgb(theme.text_muted))
+                        .child(meta),
+                )
+            });
+
+        if let Some(key) = expand_key {
+            let cloud_sync = self.cloud_sync.clone();
+            header_body = header_body
+                .cursor(CursorStyle::PointingHand)
+                .on_mouse_down(MouseButton::Left, move |_event, _window, cx| {
+                    cloud_sync.update(cx, |cloud_sync, cx| {
+                        if !cloud_sync.view.expanded_preview_groups.remove(key) {
+                            cloud_sync.view.expanded_preview_groups.insert(key);
+                        }
+                        cx.notify();
+                    });
+                    cx.stop_propagation();
+                });
         }
+
+        div()
+            .w_full()
+            .min_w(px(0.0))
+            .p(px(10.0))
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(
+                div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(checkbox)
+                    .child(header_body),
+            )
+            .when_some(details, |row, details| row.child(details))
+            .into_any_element()
     }
 
     pub(super) fn render_cloud_sync_check_row(
@@ -1484,94 +1923,112 @@ impl CloudSyncPageRenderer {
         )
     }
 
-    pub(super) fn render_cloud_sync_forward_details(
-        &self,
-        details: &[CloudSyncForwardDetail],
-        cx: &mut App,
-    ) -> AnyElement {
-        let mut block = self.render_cloud_sync_preview_block(
-            self.i18n
-                .t("plugin.cloud_sync.preview.forward_details_title"),
-            cx,
-        );
-        let model = cloud_sync_forward_detail_rows(details);
-        for row in model.rows {
-            block = block.child(self.render_cloud_sync_list_item(row.title, Some(row.meta), cx));
-        }
-        if model.overflow_count > 0 {
-            block = block.child(self.render_cloud_sync_list_more(model.overflow_count));
-        }
-        block.into_any_element()
-    }
-
     pub(super) fn render_cloud_sync_record_group(
         &self,
         action: &'static str,
         records: &[CloudSyncPreviewRecord],
         selection: &CloudSyncPreviewSelection,
+        expanded: bool,
         cx: &mut App,
     ) -> AnyElement {
         let model = cloud_sync_preview_record_group_model(action, records, selection);
-        let mut block = self.render_cloud_sync_preview_block(self.i18n.t(model.title_key), cx);
-        for row in model.rows {
-            match row {
-                CloudSyncPreviewRecordRow::Connection {
-                    record,
-                    checked,
-                    disabled,
-                } => {
-                    let name = record.name.clone();
-                    let meta = Some(self.format_cloud_sync_preview_record(&record));
-                    block = block.child(self.render_cloud_sync_check_row(
-                        record.name.clone(),
-                        meta,
+        let theme = self.tokens.ui;
+        let count = model.rows.len();
+        let header = div()
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .cursor(CursorStyle::PointingHand)
+            .on_mouse_down(MouseButton::Left, {
+                let cloud_sync = self.cloud_sync.clone();
+                move |_event, _window, cx| {
+                    cloud_sync.update(cx, |cloud_sync, cx| {
+                        if !cloud_sync.view.expanded_preview_groups.remove(action) {
+                            cloud_sync.view.expanded_preview_groups.insert(action);
+                        }
+                        cx.notify();
+                    });
+                    cx.stop_propagation();
+                }
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(Self::render_lucide_icon(
+                        if expanded {
+                            LucideIcon::ChevronDown
+                        } else {
+                            LucideIcon::ChevronRight
+                        },
+                        14.0,
+                        rgb(theme.text_muted),
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(self.tokens.metrics.ui_text_xs))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(theme.text_heading))
+                            .child(self.i18n.t(model.title_key)),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(self.tokens.metrics.ui_text_xs))
+                    .text_color(rgb(theme.text_muted))
+                    .child(count.to_string()),
+            );
+
+        let mut block =
+            oxideterm_gpui_cloud_sync::cloud_sync_preview_block(&self.tokens, header.into_any_element());
+        if expanded {
+            for row in model.rows {
+                match row {
+                    CloudSyncPreviewRecordRow::Connection {
+                        record,
                         checked,
                         disabled,
-                        {
-                            let cloud_sync = self.cloud_sync.clone();
-                            move |_event, _window, cx| {
-                                cloud_sync.update(cx, |cloud_sync, cx| {
-                                    if let Some(selection) =
-                                        cloud_sync.view.preview_selection.as_mut()
-                                    {
-                                        if !selection.selected_connection_names.remove(&name) {
-                                            selection
-                                                .selected_connection_names
-                                                .insert(name.clone());
+                    } => {
+                        let name = record.name.clone();
+                        let meta = Some(self.format_cloud_sync_preview_record(&record));
+                        block = block.child(self.render_cloud_sync_check_row(
+                            record.name.clone(),
+                            meta,
+                            checked,
+                            disabled,
+                            {
+                                let cloud_sync = self.cloud_sync.clone();
+                                move |_event, _window, cx| {
+                                    cloud_sync.update(cx, |cloud_sync, cx| {
+                                        if let Some(selection) =
+                                            cloud_sync.view.preview_selection.as_mut()
+                                        {
+                                            if !selection.selected_connection_names.remove(&name) {
+                                                selection
+                                                    .selected_connection_names
+                                                    .insert(name.clone());
+                                            }
+                                            cx.notify();
                                         }
-                                        cx.notify();
-                                    }
-                                });
-                                cx.stop_propagation();
-                            }
-                        },
-                        cx,
-                    ));
-                }
-                CloudSyncPreviewRecordRow::Item { record } => {
-                    let meta = Some(self.format_cloud_sync_preview_record(&record));
-                    block = block.child(self.render_cloud_sync_list_item(record.name, meta, cx));
+                                    });
+                                    cx.stop_propagation();
+                                }
+                            },
+                            cx,
+                        ));
+                    }
+                    CloudSyncPreviewRecordRow::Item { record } => {
+                        let meta = Some(self.format_cloud_sync_preview_record(&record));
+                        block =
+                            block.child(self.render_cloud_sync_list_item(record.name, meta, cx));
+                    }
                 }
             }
         }
-        if model.overflow_count > 0 {
-            block = block.child(self.render_cloud_sync_list_more(model.overflow_count));
-        }
         block.into_any_element()
-    }
-
-    pub(super) fn render_cloud_sync_preview_block(&self, title: String, cx: &mut App) -> gpui::Div {
-        let theme = self.tokens.ui;
-        cloud_sync_preview_block(
-            &self.tokens,
-            self.render_selectable_text_scoped(
-                "cloud-sync-preview-block-title",
-                title.clone(),
-                title,
-                theme.text_heading,
-                cx,
-            ),
-        )
     }
 
     pub(super) fn render_cloud_sync_list_item(
@@ -1602,16 +2059,6 @@ impl CloudSyncPageRenderer {
             }),
             mono,
             Some(self.mono_font_family.clone()),
-        )
-    }
-
-    pub(super) fn render_cloud_sync_list_more(&self, count: usize) -> AnyElement {
-        cloud_sync_list_more(
-            &self.tokens,
-            self.i18n_replace(
-                "plugin.cloud_sync.preview.more_items",
-                &[("count", count.to_string())],
-            ),
         )
     }
 

@@ -395,3 +395,39 @@ fn local_profile_icon_change_appears_in_sync_preview() {
         }]
     );
 }
+
+#[test]
+fn preview_record_group_includes_all_records_beyond_summary_limit() {
+    let total = oxideterm_cloud_sync::PREVIEW_RECORD_LIMIT + 3;
+    let records = (0..total)
+        .map(|index| CloudSyncPreviewRecord {
+            resource: "connection".to_string(),
+            name: format!("node-{index}"),
+            action: "replace".to_string(),
+            reason_code: "replace-existing".to_string(),
+            target_name: Some(format!("node-{index}")),
+        })
+        .collect::<Vec<_>>();
+    let selection = CloudSyncPreviewSelection {
+        import_connections: true,
+        selected_connection_names: records.iter().map(|record| record.name.clone()).collect(),
+        ..CloudSyncPreviewSelection::default()
+    };
+
+    let model = cloud_sync_preview_record_group_model("replace", &records, &selection);
+
+    assert_eq!(model.rows.len(), total);
+    assert_eq!(model.overflow_count, 0);
+    let rendered_names = model
+        .rows
+        .iter()
+        .map(|row| match row {
+            CloudSyncPreviewRecordRow::Connection { record, checked, .. } => {
+                assert!(*checked);
+                record.name.as_str()
+            }
+            CloudSyncPreviewRecordRow::Item { record } => record.name.as_str(),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(rendered_names.last().copied(), Some("node-10"));
+}

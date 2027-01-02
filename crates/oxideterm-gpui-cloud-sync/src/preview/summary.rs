@@ -36,13 +36,12 @@ pub fn cloud_sync_forward_detail_rows(
     CloudSyncPreviewListModel {
         rows: details
             .iter()
-            .take(PREVIEW_RECORD_LIMIT)
             .map(|detail| CloudSyncForwardDetailRow {
                 title: detail.description.clone(),
                 meta: format!("{} · {}", detail.owner_connection_name, detail.direction),
             })
             .collect(),
-        overflow_count: details.len().saturating_sub(PREVIEW_RECORD_LIMIT),
+        overflow_count: 0,
     }
 }
 
@@ -52,9 +51,10 @@ pub fn cloud_sync_preview_record_group_model(
     records: &[CloudSyncPreviewRecord],
     selection: &CloudSyncPreviewSelection,
 ) -> CloudSyncPreviewRecordGroupModel {
+    // Render every record so users can inspect and toggle items beyond the
+    // short summary cap during import review.
     let rows = records
         .iter()
-        .take(PREVIEW_RECORD_LIMIT)
         .map(|record| {
             if record.resource == "connection" {
                 CloudSyncPreviewRecordRow::Connection {
@@ -80,7 +80,7 @@ pub fn cloud_sync_preview_record_group_model(
             _ => "plugin.cloud_sync.preview.records_header",
         },
         rows,
-        overflow_count: records.len().saturating_sub(PREVIEW_RECORD_LIMIT),
+        overflow_count: 0,
     }
 }
 

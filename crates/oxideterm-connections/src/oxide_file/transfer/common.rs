@@ -11,7 +11,12 @@ fn filter_selected_connections(
         .collect::<HashSet<_>>();
     connections
         .into_iter()
-        .filter(|connection| names.contains(connection.name.as_str()))
+        .filter(|connection| {
+            // Preview rows and UI selection sets use the resolved display name,
+            // which falls back to the endpoint host when `name` is empty.
+            names.contains(connection.name.as_str())
+                || names.contains(connection_display_name(connection).as_ref())
+        })
         .collect()
 }
 
